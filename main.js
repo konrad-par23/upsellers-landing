@@ -212,7 +212,7 @@
   layoutDock();
   document.fonts?.ready.then(() => { layoutDock(); holdGlider(60); placeGlider(); });
 
-  // The active link grows when its number appears; keep the glider and dock in step
+  // The active link widens when its label turns bold; keep the glider and dock in step
   if ('ResizeObserver' in window) {
     const ro = new ResizeObserver(() => placeGlider());
     chapterLinks.forEach((l) => ro.observe(l));
@@ -337,11 +337,30 @@
     }
   }
 
-  // Long amounts ("+$2,142,001") step the type down so the line keeps its width
+  // Long amounts ("+$2,142,001") step the type down so the line keeps its width.
+  // A new digit widens the number at once, which would make it and "/ month" jump:
+  // both glide from where they were (FLIP) on NumberFlow's own timing, while the
+  // size step eases through the font-size transition in CSS.
+  const perEl = $('.gain__per');
+  const FLIP_ID = 'gain-flip';
   function setAmount(n) {
     const text = '+' + usd(n);
+    const glide = !reduceMotion.matches && flowReady();
+    const moving = [amountEl, perEl];
+    const before = glide ? moving.map((el) => el.getBoundingClientRect()) : null;
+    if (glide) moving.forEach((el) => el.getAnimations().forEach((a) => { if (a.id === FLIP_ID) a.cancel(); }));
     amountEl.style.setProperty('--amount-k', Math.min(1, 8.5 / text.length).toFixed(3));
     setFlow(amountEl, Math.round(n), AMOUNT_FORMAT, '+');
+    if (!glide) return;
+    const timing = amountEl.transformTiming || { duration: 900, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+    moving.forEach((el, i) => {
+      const after = el.getBoundingClientRect();
+      const dx = before[i].left - after.left;
+      const dy = before[i].top - after.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+      const a = el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], timing);
+      a.id = FLIP_ID;
+    });
   }
 
   function render(value, { skipAmount = false } = {}) {
@@ -658,7 +677,6 @@
   const demoOffer = $('.demo--offer');
   const typeEl = $('[data-type]', demoConnect);
   const statusEl = $('[data-status]', demoConnect);
-  const statusText = $('[data-status-text]', demoConnect);
   const copiedEl = $('.code__copied', demoConnect);
   const SCRIPT = typeEl.textContent;
 
@@ -683,29 +701,40 @@
   let pricePct = 0;
   const setPrice = (pct) => { pricePct = pct; setFlow(priceEl, OFFER_PRICE * (1 - pct / 100), PRICE_FORMAT); };
   // NumberFlow loads from the CDN; once it's defined, write the current price through it
-  customElements.whenDefined('number-flow').then(() => setPrice(pricePct));
+  // Demo 4 · cart recovery: connect Klaviyo, then IntentWave; the monthly total adds up
+  const demoRecover = $('.demo--recover');
+  const icCards = $$('.ic', demoRecover);
+  const icButtons = icCards.map((c) => $('[data-connect]', c));
+  const totalEl = $('[data-recover-total]', demoRecover);
+  const RECOVER = [320, 190];
+  const TOTAL_FORMAT = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 };
+  let recovered = 0;
+  const setTotal = (n) => { recovered = n; setFlow(totalEl, n, TOTAL_FORMAT, '+'); };
 
-  // A point inside a box, relative to the demo (fractions of the box, off its label)
-  function aim(el, fx = 0.82, fy = 0.62) {
-    const d = demoOffer.getBoundingClientRect();
+  // NumberFlow loads from the CDN; once it's defined, write the current values through it
+  customElements.whenDefined('number-flow').then(() => { setPrice(pricePct); setTotal(recovered); });
+
+  // A point inside a box, relative to its demo (fractions of the box, off its label)
+  function aim(el, fx = 0.82, fy = 0.62, demo = demoOffer) {
+    const d = demo.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     return { x: r.left - d.left + r.width * fx, y: r.top - d.top + r.height * fy };
   }
   // Travel time follows distance, so short hops don't crawl and long ones don't dart
-  let cursorAt = { x: 0, y: 0 };
-  function moveCursor(p) {
-    const dist = Math.hypot(p.x - cursorAt.x, p.y - cursorAt.y);
-    const ms = Math.round(clamp(320 + dist * 1.3, 380, 820));
-    demoOffer.style.setProperty('--cd', `${ms}ms`);
-    demoOffer.style.setProperty('--cx', `${p.x}px`);
-    demoOffer.style.setProperty('--cy', `${p.y}px`);
-    cursorAt = p;
+  const cursorAt = new WeakMap();
+  function moveCursor(p, demo = demoOffer) {
+    const from = cursorAt.get(demo) || { x: 0, y: 0 };
+    const ms = Math.round(clamp(320 + Math.hypot(p.x - from.x, p.y - from.y) * 1.3, 380, 820));
+    demo.style.setProperty('--cd', `${ms}ms`);
+    demo.style.setProperty('--cx', `${p.x}px`);
+    demo.style.setProperty('--cy', `${p.y}px`);
+    cursorAt.set(demo, p);
     return ms;
   }
-  async function press(ms = 150) {
-    demoOffer.style.setProperty('--cs', '0.85');
+  async function press(ms = 150, demo = demoOffer) {
+    demo.style.setProperty('--cs', '0.85');
     await wait(ms);
-    demoOffer.style.setProperty('--cs', '1');
+    demo.style.setProperty('--cs', '1');
   }
   // The product list opens under the pressed picker, at its width
   function placeMenu(box) {
@@ -720,14 +749,16 @@
   function resetDemos() {
     typeEl.textContent = '';
     copiedEl.classList.add('is-hidden');
-    statusEl.classList.add('is-waiting');
-    statusText.textContent = 'WAITING';
+    statusEl.classList.remove('is-on');
     demoBrand.classList.add('is-empty');
     demoBrand.classList.remove('is-syncing', 'is-pulled', 'is-branded');
     demoOffer.classList.remove('has-cursor', 'is-menu', 'has-offer', 'has-discount', 'is-creating', 'is-live', 'is-pressing-create');
     fnBoxes.forEach((b) => b.classList.remove('is-filled', 'is-open', 'has-value'));
     typedEl.textContent = '';
     setPrice(0);
+    demoRecover.classList.remove('has-cursor');
+    icCards.forEach((c) => c.classList.remove('is-on', 'is-busy', 'is-pressing'));
+    setTotal(0);
   }
 
   // Demo end states (also the reduced-motion / skip state)
@@ -736,8 +767,7 @@
       demoConnect.classList.remove('is-typing');
       typeEl.textContent = SCRIPT;
       copiedEl.classList.remove('is-hidden');
-      statusEl.classList.remove('is-waiting', 'is-pop');
-      statusText.textContent = 'CONNECTED';
+      statusEl.classList.add('is-on');
     },
     () => {
       logoImg.getAnimations().forEach((an) => an.cancel());
@@ -754,6 +784,11 @@
       setPrice(15);
       demoOffer.classList.add('has-offer', 'has-discount', 'is-live');
     },
+    () => {
+      demoRecover.classList.remove('has-cursor');
+      icCards.forEach((c) => { c.classList.remove('is-busy', 'is-pressing'); c.classList.add('is-on'); });
+      setTotal(RECOVER[0] + RECOVER[1]);
+    },
   ];
 
   // Each demo resolves when done; `alive()` lets a skip cut it short
@@ -769,12 +804,8 @@
       demoConnect.classList.remove('is-typing');
       copiedEl.classList.remove('is-hidden');
       await wait(520); if (!alive()) return;
-      statusEl.classList.remove('is-waiting');
-      statusEl.classList.add('is-pop');
-      statusText.textContent = 'CONNECTED';
-      await wait(260);
-      statusEl.classList.remove('is-pop');
-      await wait(400);
+      statusEl.classList.add('is-on');
+      await wait(660);
     },
     async (alive) => {
       // 1 · the pill pulls from Shopify
@@ -870,9 +901,36 @@
       if (!(await go({ x: d.width + 12, y: d.height + 20 }, 0))) return;
       demoOffer.classList.remove('has-cursor');
     },
+    async (alive) => {
+      const at = async (ms) => { await wait(ms); return alive(); };
+      const go = async (p, hold = 110) => at(moveCursor(p, demoRecover) + hold);
+      // Enter from the lower right, outside the cards
+      const d = demoRecover.getBoundingClientRect();
+      demoRecover.style.setProperty('--cs', '1');
+      moveCursor({ x: d.width + 12, y: d.height - 30 }, demoRecover);
+      demoRecover.style.setProperty('--cd', '0ms');
+      if (!(await at(40))) return;
+      demoRecover.classList.add('has-cursor');
+      // Klaviyo first, then IntentWave; each one adds its share to the monthly total
+      for (let i = 0; i < icCards.length; i++) {
+        if (!(await go(aim(icButtons[i], 0.78, 0.66, demoRecover), 160))) return;
+        icCards[i].classList.add('is-pressing');
+        await press(140, demoRecover); if (!alive()) return;
+        icCards[i].classList.remove('is-pressing');
+        icCards[i].classList.add('is-busy');
+        if (!(await at(700))) return;
+        icCards[i].classList.remove('is-busy');
+        icCards[i].classList.add('is-on');
+        setTotal(RECOVER.slice(0, i + 1).reduce((a, b) => a + b, 0));
+        if (!(await at(520))) return;
+      }
+      // the cursor steps off so the result reads clean
+      if (!(await go({ x: d.width + 12, y: d.height + 20 }, 0))) return;
+      demoRecover.classList.remove('has-cursor');
+    },
   ];
 
-  const state = { started: [false, false, false], done: [false, false, false], token: [0, 0, 0], current: -1 };
+  const state = { started: [false, false, false, false], done: [false, false, false, false], token: [0, 0, 0, 0], current: -1 };
 
   function markDone(i) {
     state.done[i] = true;
@@ -904,7 +962,7 @@
   }
 
   function showAllFinal() {
-    [0, 1, 2].forEach((i) => { state.started[i] = true; finish[i](); markDone(i); });
+    finish.forEach((f, i) => { state.started[i] = true; f(); markDone(i); });
     stepEls.forEach((el) => el.classList.add('is-in'));
     stepsBox.style.setProperty('--rail-progress', '1');
   }
@@ -918,7 +976,7 @@
   // Rail runs from the first node's centre to the last one's
   let railTop = 0;
   let railLen = 1;
-  let nodeAt = [0, 0.5, 1];
+  let nodeAt = [0, 1 / 3, 2 / 3, 1];
   function layoutRail() {
     const box = stepsBox.getBoundingClientRect();
     const centres = nodes.map((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 - box.top; });

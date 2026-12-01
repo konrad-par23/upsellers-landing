@@ -37,15 +37,12 @@
       <div class="chapters__track">
         <span class="chapters__glider" aria-hidden="true"></span>
         <a class="chapter" href="#gain" data-target="gain">
-          <span class="chapter__num"><span>01</span></span>
           <span class="chapter__label">Your gain</span>
         </a>
         <a class="chapter" href="#setup" data-target="setup">
-          <span class="chapter__num"><span>02</span></span>
           <span class="chapter__label">Setup</span>
         </a>
         <a class="chapter" href="#go-live" data-target="go-live">
-          <span class="chapter__num"><span>03</span></span>
           <span class="chapter__label">Go live</span>
         </a>
       </div>
@@ -212,7 +209,7 @@
       <div class="setup">
         <div class="setup__head">
           <div class="setup__headline">
-            <p class="label">02 · HOW YOU GET THERE</p>
+            <p class="label">HOW YOU GET THERE</p>
             <h2 id="setup-title" class="setup__title">Three steps.<br />No migration.</h2>
           </div>
           <p class="setup__lede">Your Shopify store, products and orders stay exactly where they are.</p>
@@ -234,13 +231,13 @@
                   <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3.5a5.5 5.5 0 0 1-11 0V7.5ZM12 16.5v4"/></svg></span><h3 class="step__title">Connect your store</h3></div>
                   <p class="step__text">Paste one script. Products, cart and policies come from Shopify.</p>
                 </div>
-                <div class="demo demo--connect" aria-hidden="true">
+                <div class="demo demo--connect grain" aria-hidden="true">
                   <div class="store">
                     <div class="store__id">
                       <span class="store__icon"><svg viewBox="0 0 18 18"><path d="M4 6.5h10l-1 8.5H5L4 6.5Z M6.5 6.5V5a2.5 2.5 0 0 1 5 0v1.5"/></svg></span>
                       <span class="store__text"><strong>Fernhill</strong><span>fernhill.myshopify.com</span></span>
                     </div>
-                    <span class="pill-status" data-status><span class="pill-status__dot"></span><span data-status-text>CONNECTED</span></span>
+                    <span class="conn" data-status><span class="conn__off">Not connected</span><span class="conn__on">Connected</span></span>
                   </div>
                   <div class="code">
                     <code class="code__line"><span data-type>&lt;script src="upsellers.js"&gt;</span><span class="caret"></span></code>
@@ -260,8 +257,7 @@
                   <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.6-.9 1.3-1.8l-.4-1c-.4-1.1.4-2.2 1.5-2.2h2.2a3.9 3.9 0 0 0 3.9-3.9c0-4.6-3.8-8.1-8.5-8.1Z"/><circle class="fill" cx="7.8" cy="11.2" r="1.25"/><circle class="fill" cx="10.4" cy="7.4" r="1.25"/><circle class="fill" cx="14.8" cy="7.6" r="1.25"/></svg></span><h3 class="step__title">Brand your checkout</h3></div>
                   <p class="step__text">Your logo and colors, pulled in. It looks like your store.</p>
                 </div>
-                <div class="demo demo--brand" aria-hidden="true">
-                  <span class="brand-glow"><i style="--c:#C9A26B"></i><i style="--c:#2F3B2A"></i><i style="--c:#EFE8DA"></i></span>
+                <div class="demo demo--brand grain" aria-hidden="true">
                   <!-- The shopper's checkout, as the app's live preview draws it (Upsellers-prototype · checkout/Preview.tsx) -->
                   <div class="co-wrap">
                     <div class="pull" data-pull>
@@ -369,6 +365,47 @@
                 </div>
               </div>
             </li>
+            <!-- Step 04 · Recover (optional) -->
+            <li class="step step--right" data-step="3">
+              <div class="step__node rail__node" data-node="3" aria-hidden="true">
+                <span class="node"><span class="node__num">04</span><svg class="node__check" viewBox="0 0 14 14"><path d="M3 7.5L5.8 10L11 4"/></svg><span class="node__dot"></span></span>
+                <span class="rail__label">STEP 04 · OPTIONAL</span>
+              </div>
+              <div class="step__card">
+                <div class="step__copy">
+                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4"/></svg></span><h3 class="step__title">Recover more carts</h3></div>
+                  <p class="step__text">Connect Klaviyo and IntentWave to win back shoppers who leave.</p>
+                </div>
+                <div class="demo demo--recover grain" aria-hidden="true">
+                  <!-- Cart recovery from the app's Integrations screen (Upsellers-prototype · integrations), cut down to the essentials -->
+                  <div class="rc__head">
+                    <span class="rc__title">Cart recovery</span>
+                    <span class="rc__total"><number-flow data-recover-total>+$0</number-flow><span>a month</span></span>
+                  </div>
+                  <div class="rc__cards">
+                    <div class="ic" data-ic="klaviyo">
+                      <div class="ic__top">
+                        <span class="ic__logo"><svg viewBox="0 0 158 107"><path d="M0 0H158L126 53.5L158 107H0Z" fill="#232426"/></svg></span>
+                        <span class="ic__pill conn"><span class="conn__off">Not connected</span><span class="conn__on">Connected</span></span>
+                      </div>
+                      <b class="ic__name">Klaviyo</b>
+                      <span class="ic__gain">+$320<small>a month</small></span>
+                      <span class="ic__btn" data-connect><span class="ic__btn-primary"><span class="ic__btn-label">Connect</span><span class="ic__btn-busy"><span class="fn__spin"></span></span></span><span class="ic__btn-manage">Manage</span></span>
+                    </div>
+                    <div class="ic" data-ic="intentwave">
+                      <div class="ic__top">
+                        <span class="ic__logo"><svg viewBox="20 150 1105 850"><path d="M681.672 860.565C590.078 963.44 479.401 932.683 410.705 879.544C523.671 1020.74 646.052 957.355 691.214 908.011C764.489 962.669 837.511 930.785 866.77 908.011C788.915 935.34 710.932 887.768 681.672 860.565Z" fill="#0055FF"/><path d="M368.693 737.794C258.462 869.519 115.922 848.519 38 810.338C161.535 921.063 317.378 845.974 368.693 796.975C496.028 957.335 621.464 865.701 682.281 808.429C768.945 916.863 885.638 865.701 925.549 816.065C999.67 873.337 1082.66 860.61 1108 848.519C1003.47 852.337 948.355 800.793 925.549 774.066C819.119 879.064 725.993 808.429 682.281 745.43C537.84 892.427 418.107 810.338 368.693 737.794Z" fill="#0055FF"/><path d="M311.307 679V348.681H399.975V679H311.307ZM557.744 679L447.221 348.681H539.636L607.073 573.473L593.336 571.6L667.642 396.137H720.093L797.521 572.224L782.535 573.473L849.973 348.681H942.387L829.991 679H765.676L687.623 491.049L697.614 492.298L621.435 679H557.744Z" fill="#000000"/><circle cx="353.338" cy="233.231" r="60.318" fill="#0055FF"/></svg></span>
+                        <span class="ic__pill conn"><span class="conn__off">Not connected</span><span class="conn__on">Connected</span></span>
+                      </div>
+                      <b class="ic__name">IntentWave</b>
+                      <span class="ic__gain">+$190<small>a month</small></span>
+                      <span class="ic__btn" data-connect><span class="ic__btn-primary"><span class="ic__btn-label">Connect</span><span class="ic__btn-busy"><span class="fn__spin"></span></span></span><span class="ic__btn-manage">Manage</span></span>
+                    </div>
+                  </div>
+                  <svg class="cursor" viewBox="0 0 24 24"><path d="M5 3l14 7.5-6.2 1.6L10 18.5 5 3Z"/></svg>
+                </div>
+              </div>
+            </li>
           </ol>
         </div>
       </div>
@@ -389,7 +426,7 @@
         </div>
       </div>
 
-      <p class="label label--accent">03 · GO LIVE</p>
+      <p class="label label--accent">GO LIVE</p>
 
       <div class="golive__block" id="early-access">
         <h2 id="golive-title" class="golive__title">

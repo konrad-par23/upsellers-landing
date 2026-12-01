@@ -241,9 +241,13 @@ ol, ul { list-style: none; }
   min-width: 0;
   overflow: clip;
   overflow-clip-margin: 4px;
+  transition: padding 560ms var(--ease-out);
 }
-.chapters__side--start .chapters__slot { padding: 0 18px 0 12px; }
-.chapters__side--end .chapters__slot { gap: 18px; padding-left: 18px; }
+.chapters__side--end .chapters__slot { gap: 18px; }
+/* the slots' padding only exists once docked; collapsed, the sides take no room at all */
+.chapters.is-docked .chapters__slot { transition: padding 620ms var(--spring); }
+.chapters.is-docked .chapters__side--start .chapters__slot { padding: 0 18px 0 12px; }
+.chapters.is-docked .chapters__side--end .chapters__slot { padding-left: 18px; }
 .chapters.is-docked .chapters__side {
   grid-template-columns: 1fr;
   opacity: 1;
@@ -287,24 +291,6 @@ ol, ul { list-style: none; }
   border-radius: 100px;
   transition: padding 420ms var(--spring);
 }
-.chapter.is-active { padding: 10px 18px 10px 14px; }
-
-/* The number only shows on the active chapter */
-.chapter__num {
-  display: grid;
-  grid-template-columns: 0fr;
-  margin-right: 0;
-  opacity: 0;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.08em;
-  color: var(--chartreuse);
-  transition: grid-template-columns 420ms var(--spring), margin-right 420ms var(--spring), opacity 200ms ease;
-}
-.chapter__num > span { overflow: hidden; }
-.chapter.is-active .chapter__num { grid-template-columns: 1fr; margin-right: 10px; opacity: 1; transition-delay: 0ms, 0ms, 120ms; }
 
 .chapter__label {
   font-weight: 500;
@@ -577,7 +563,13 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   /* --amount-k (set by main.js) steps the size down for long amounts like +$2,142,001 */
   --amount-size: clamp(48px, min(10svh, 7.5vw), 96px);
   font-size: calc(var(--amount-size) * var(--amount-k, 1));
+  /* the size step for long amounts eases instead of snapping (NumberFlow's own spring) */
+  transition: font-size 900ms cubic-bezier(0.22, 1, 0.36, 1);
   line-height: 1;
+  /* The line keeps its full-size height (1.25em with NumberFlow's mask padding) when the
+     number steps down, so the head never gets shorter and the bars below never grow */
+  min-height: calc(var(--amount-size) * 1.25);
+  align-content: center;
   /* NumberFlow: its fade mask also pads the number top and bottom — keep it tight */
   --number-flow-mask-height: 0.12em;
   letter-spacing: -0.05em;
@@ -968,7 +960,7 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
   align-items: start;
 }
-.step__card { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 24px; width: 100%; max-width: 520px; grid-row: 1; }
+.step__card { position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 24px; width: 100%; grid-row: 1; }
 .step--left .step__card { grid-column: 1; justify-self: end; }
 .step--right .step__card { grid-column: 3; justify-self: start; }
 .step__node { grid-column: 2; grid-row: 1; justify-self: center; margin-top: 6px; } /* level with the step's icon + title */
@@ -1014,32 +1006,20 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   flex-direction: column;
   justify-content: center;
   gap: 14px;
-  height: 380px;
+  height: 440px;
   padding: 28px;
   border-radius: 24px;
   overflow: hidden;
-  background: var(--panel);
-}
-/* Dot grid behind every demo, fading out towards the edges */
-.demo::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(circle, var(--dot, rgba(12, 33, 22, 0.16)) 1px, transparent 1.6px) 50% 50% / 16px 16px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 20%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 70% at 50% 50%, #000 20%, transparent 100%);
-}
-.demo > * { position: relative; }
-
-/* Demo 1 · connect — a lime glow where the script lands, Shopify green where the store sits */
-.demo--connect {
+  /* One ground for every step: a lime glow low right, a green one high left, the site's grain on top (.grain) */
   background:
     radial-gradient(circle farthest-corner at 100% 100% in oklab, oklab(91.5% -0.103 0.188 / 55%) 0%, oklab(91.5% -0.103 0.188 / 0%) 55%),
     radial-gradient(circle farthest-corner at 0% 0% in oklab, oklab(68% -0.12 0.11 / 20%) 0%, oklab(68% -0.12 0.11 / 0%) 50%),
     var(--panel);
 }
+/* the UI sits above the grain overlay */
+.demo > * { position: relative; z-index: 1; }
+
+/* Demo 1 · connect */
 .store {
   display: flex;
   align-items: center;
@@ -1057,26 +1037,24 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 .store__text strong { font-weight: 600; font-size: 15px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .store__text span { font-family: var(--font-mono); font-size: 12px; line-height: 16px; color: var(--sage); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.pill-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-  padding: 5px 10px;
+/* Connection pill, as the app draws it (ConnectionPill in Upsellers-prototype · integrations/parts.tsx):
+   "Not connected" leaves first, then "Connected" pops in. Steps 1 and 4 share it.
+   On: `.is-on` on the pill itself or on any ancestor (the integration card). */
+.conn { display: grid; justify-items: end; flex-shrink: 0; }
+.conn > span {
+  grid-area: 1 / 1;
+  padding: 3px 10px;
   border-radius: 100px;
-  background: var(--lime-wash);
-  font-family: var(--font-mono);
-  font-weight: 600;
-  font-size: 11px;
-  line-height: 14px;
-  letter-spacing: 0.04em;
-  color: var(--forest);
-  transition: background-color 300ms ease, color 300ms ease, transform 400ms var(--spring);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  transition: opacity 120ms ease, scale 200ms var(--ease-out);
 }
-.pill-status__dot { width: 6px; height: 6px; border-radius: 6px; background: currentColor; }
-.pill-status.is-waiting { background: rgba(12, 33, 22, 0.06); color: var(--sage); }
-.pill-status.is-waiting .pill-status__dot { animation: blink 1s steps(2) infinite; }
-.pill-status.is-pop { transform: scale(1.08); }
+.conn__off { background: var(--panel); color: var(--moss); }
+.conn__on { background: #eaf7ec; color: #16612a; opacity: 0; scale: 0.94; }
+.conn.is-on .conn__off, .is-on .conn .conn__off { opacity: 0; scale: 0.94; }
+.conn.is-on .conn__on, .is-on .conn .conn__on { opacity: 1; scale: 1; transition-delay: 110ms; }
 
 .code {
   display: flex;
@@ -1143,6 +1121,7 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 /* The page: system type and the store's primary color, Shopify blue until branding lands */
 .co {
   --primary: #1773b0;
+  min-height: 520px; /* taller than the panel, so the page always runs off its bottom edge */
   overflow: hidden;
   border-radius: 14px;
   background: var(--white);
@@ -1188,35 +1167,11 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 .co__foot span:nth-child(2) { width: 72px; }
 .co__foot span:nth-child(3) { width: 84px; }
 
-/* The store's own colors bleed into the panel once they're pulled in */
-.brand-glow { position: absolute !important; inset: 0; z-index: -2; pointer-events: none; }
-.brand-glow i {
-  position: absolute;
-  width: 62%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: var(--c);
-  filter: blur(48px);
-  opacity: 0.55;
-  transition: opacity 1200ms ease, scale 1400ms var(--ease-out);
-}
-.brand-glow i:nth-child(1) { right: -14%; top: -30%; }
-.brand-glow i:nth-child(2) { left: -22%; bottom: -40%; opacity: 0.18; }
-.brand-glow i:nth-child(3) { left: 24%; top: 36%; opacity: 0.7; }
-.demo--brand.is-empty .brand-glow i { opacity: 0; scale: 0.6; }
-
 /* Demo 3 · offer — the app's "New upsell funnel" form (Upsellers-prototype · funnels/new):
    pick A under "When they buy", B under "Offer them", 15% off, create it, it goes live */
-.demo--offer {
-  gap: 0;
-  padding: 28px;
-  background-color: #1d3f27;
-  background-image: linear-gradient(in oklab 160deg, oklab(33.4% -0.057 0.023) 0%, oklab(22.6% -0.033 0.013) 80%);
-}
-.demo--offer { --dot: rgba(244, 248, 236, 0.12); }
-.demo--offer > * { position: relative; z-index: 1; }
+.demo--offer { gap: 0; padding: 28px; }
 
-.fn { border-radius: 16px; background: var(--white); box-shadow: 0 28px 56px -28px rgba(0, 0, 0, 0.6); color: var(--ink); }
+.fn { position: relative; border-radius: 16px; background: var(--white); box-shadow: 0 0 0 1px rgba(12, 33, 22, 0.06), 0 24px 48px -24px rgba(12, 33, 22, 0.32); color: var(--ink); }
 .fn__top { padding: 16px 22px; border-bottom: 1px solid #e1e9dc; font-weight: 600; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; }
 .fn__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .fn__col { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 22px; }
@@ -1296,7 +1251,7 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 .fn__create-busy, .fn__create-done { opacity: 0; }
 .fn__create-done { translate: 0 6px; }
 .fn__create-done svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.fn__spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(12, 33, 22, 0.22); border-top-color: var(--ink); animation: spin 700ms linear infinite; }
+.fn__spin { display: block; flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(12, 33, 22, 0.22); border-top-color: var(--ink); animation: spin 700ms linear infinite; }
 .demo--offer.is-pressing-create .fn__create { transform: scale(0.97); }
 .demo--offer.is-creating .fn__create-label { opacity: 0; }
 .demo--offer.is-creating .fn__create-busy { opacity: 1; }
@@ -1350,7 +1305,52 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   transition: translate var(--cd, 900ms) cubic-bezier(0.45, 0, 0.1, 1), scale 120ms var(--ease-out), opacity 240ms ease;
   pointer-events: none;
 }
-.demo--offer.has-cursor .cursor { opacity: 1; }
+.demo--offer.has-cursor .cursor,
+.demo--recover.has-cursor .cursor { opacity: 1; }
+
+/* Demo 4 · recover — two cart-recovery integrations from the app (Upsellers-prototype ·
+   integrations): connect Klaviyo, then IntentWave; the monthly total adds up */
+.demo--recover { gap: 12px; }
+.rc__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rc__title { font-weight: 600; font-size: 15px; line-height: 20px; letter-spacing: -0.01em; color: var(--ink); }
+.rc__total { display: flex; align-items: baseline; gap: 5px; padding: 6px 12px; border-radius: 100px; background: var(--white); box-shadow: 0 0 0 1px rgba(12, 33, 22, 0.08); }
+.rc__total number-flow { font-weight: 600; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rc__total span { font-size: 13px; line-height: 18px; color: var(--sage); }
+.rc__cards { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+
+.ic { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding: 18px; border-radius: 18px; background: var(--white); box-shadow: 0 0 0 1px rgba(12, 33, 22, 0.06), 0 20px 40px -24px rgba(12, 33, 22, 0.3); }
+.ic__top { display: flex; align-items: center; justify-content: space-between; align-self: stretch; margin-bottom: 10px; }
+.ic__logo { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; border-radius: 11px; border: 1px solid #e1e9dc; background: var(--white); }
+.ic[data-ic="klaviyo"] .ic__logo svg { width: 22px; height: 15px; }
+.ic[data-ic="intentwave"] .ic__logo svg { width: 28px; height: 28px; }
+.ic__name { font-weight: 600; font-size: 16px; line-height: 22px; letter-spacing: -0.02em; color: var(--ink); }
+.ic__gain { margin-bottom: 14px; font-weight: 600; font-size: 22px; line-height: 28px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--num); transition: color 300ms ease; }
+.ic__gain small { margin-left: 5px; font-weight: 400; font-size: 13px; letter-spacing: 0; color: var(--sage); }
+/* Connect → Manage is two buttons, as in the app: the lime one leaves, then the
+   outlined one rises in its place (no colour tween between them) */
+.ic__btn { display: grid; justify-items: start; transition: transform 160ms var(--ease-out); }
+.ic__btn > * {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 100px;
+  font-size: 13.5px;
+  line-height: 18px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ic__btn-primary { background: var(--chartreuse); font-weight: 600; transition: opacity 120ms ease; }
+.ic__btn-primary > * { grid-area: 1 / 1; transition: opacity 150ms ease; }
+.ic__btn-busy { opacity: 0; }
+.ic__btn-manage { background: var(--white); box-shadow: inset 0 0 0 1px var(--mist); font-weight: 500; opacity: 0; translate: 0 4px; transition: opacity 200ms var(--ease-out), translate 200ms var(--ease-out); }
+.ic.is-pressing .ic__btn { transform: scale(0.97); }
+.ic.is-busy .ic__btn-label { opacity: 0; }
+.ic.is-busy .ic__btn-busy { opacity: 1; }
+.ic.is-on .ic__gain { color: var(--ink); }
+.ic.is-on .ic__btn-primary { opacity: 0; }
+.ic.is-on .ic__btn-manage { opacity: 1; translate: 0 0; transition-delay: 110ms; }
 
 /* --------------------------------------------------------------------------
    03 · Go live
@@ -1551,7 +1551,11 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   .setup__title { font-size: clamp(52px, 8vw, 88px); line-height: 0.98; }
   .setup__lede { width: auto; max-width: 420px; }
   .step { grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); }
-  .demo { padding: 20px; }
+  .demo { height: 400px; padding: 20px; }
+  /* narrower columns: the funnel form loses its inner padding and the thumbnails in its pickers */
+  .fn__col { padding: 16px; }
+  .fn__box .fn__thumb { display: none; }
+  .fn__seg span { padding: 0 8px; }
 
   .golive { min-height: 760px; }
   .golive__title { font-size: clamp(64px, 11vw, 132px); line-height: 0.94; }
@@ -1563,17 +1567,13 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 
   .hero { gap: 32px; }
   .chapter { padding: 10px 13px; }
-  .chapter.is-active { padding: 10px 14px 10px 12px; }
-  .chapter.is-active .chapter__num { margin-right: 8px; }
   /* Docked on a phone: just the mark and an arrow-only CTA around the chapters */
   .chapters.is-docked .chapter { padding: 10px 11px; }
-  .chapters.is-docked .chapter.is-active { padding: 10px 12px; }
-  .chapters.is-docked .chapter__num { grid-template-columns: 0fr; margin-right: 0; opacity: 0; }
   .chapters__brand .brand__lockup,
   .chapters__signin { display: none; }
   .chapters__brand .brand__mark { display: block; --logo-h: 26px; }
-  .chapters__side--start .chapters__slot { padding: 0 8px 0 8px; }
-  .chapters__side--end .chapters__slot { padding-left: 6px; }
+  .chapters.is-docked .chapters__side--start .chapters__slot { padding: 0 8px 0 8px; }
+  .chapters.is-docked .chapters__side--end .chapters__slot { padding-left: 6px; }
   .btn--dock { width: 40px; height: 40px; padding: 0; justify-content: center; }
   .btn--dock .btn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .hero__actions .link-quiet { display: none; }
@@ -1630,9 +1630,22 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   .co__method { padding: 12px; }
   /* Demo 3: the two columns stack, the arrow turns to point down */
   .demo--offer { padding: 16px; }
+  /* Demo 4: the two integration cards stack */
+  .rc__title, .rc__total { white-space: nowrap; }
+  .rc__cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  /* compact card: logo, name and status on one line; the figure and the button under them */
+  .ic { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 10px; padding: 14px; }
+  .ic__top { display: contents; }
+  .ic__logo { grid-area: 1 / 1; width: 36px; height: 36px; border-radius: 10px; }
+  .ic__name { grid-area: 1 / 2 / 2 / 4; }
+  .ic__pill { display: none; } /* too narrow for it; Connect / Manage and the figure's color carry the state */
+  .ic__gain { grid-area: 2 / 1 / 3 / 3; margin: 0; font-size: 20px; line-height: 26px; white-space: nowrap; }
+  .ic__btn { grid-area: 2 / 3; justify-items: end; }
+  .ic__btn > * { height: 34px; padding: 0 14px; }
   .fn__cols { grid-template-columns: minmax(0, 1fr); }
   .fn__top { padding: 14px 16px; }
   .fn__col { padding: 16px; }
+  .fn__box .fn__thumb { display: block; } /* stacked again: room for the thumbnails */
   .fn__col--offer { border-left: 0; border-top: 1px solid #e1e9dc; }
   .fn__arrow { left: calc(50% - 14px); top: -14px; rotate: 90deg; }
   .fn__bar { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 16px 16px; }
