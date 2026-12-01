@@ -618,8 +618,16 @@
     const max = isMobile.matches ? 0.9 : 1.3;
     const s = clamp(room / 500, 0.5, max);
     gain.style.setProperty('--bar-scale', s.toFixed(3));
-    // short or narrow bars: explainers go chart-wide (see .bars.is-compact)
-    barsBox.classList.toggle('is-compact', isMobile.matches || s < 0.85);
+    // narrow bars (phones): explainers go chart-wide (see .bars.is-compact); otherwise they stay bar-wide
+    const barW = (barsBox.clientWidth - 4 * (parseFloat(getComputedStyle(barsBox).columnGap) || 0)) / 5;
+    barsBox.classList.toggle('is-compact', isMobile.matches || barW < 110);
+    // a short bar grows on hover until its explainer fits under its numbers (measured at rest)
+    const compact = barsBox.classList.contains('is-compact');
+    $$('.bar', barsBox).forEach((bar) => {
+      const restH = parseFloat(getComputedStyle(bar).getPropertyValue('--h')) * s;
+      const need = compact ? 0 : $('.bar__body', bar).offsetHeight + $('.bar__tip', bar).offsetHeight + 16 - restH;
+      bar.style.setProperty('--grow-fit', `${Math.max(0, Math.ceil(need))}px`);
+    });
   }
 
   // The head settles late (web fonts, NumberFlow, "/ month" wrapping on phones): refit then

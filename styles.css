@@ -755,7 +755,10 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   transition: opacity 400ms ease calc(var(--i) * 120ms + 260ms), transform 500ms var(--ease-out) calc(var(--i) * 120ms + 260ms);
 }
 /* Hover / focus: the bar grows up from the baseline, the others step back */
-.bar:hover, .bar:focus-visible { --grow: 10px; }
+/* (on short screens main.js sets --grow-fit: enough extra height to show the explainer
+   under the bar's numbers instead of over them) */
+.bar:hover, .bar:focus-visible { --grow: max(10px, var(--grow-fit, 0px)); }
+@media (hover: none) { .bar:focus { --grow: max(10px, var(--grow-fit, 0px)); } }
 .bars:has(.bar:is(:hover, :focus-visible)) .bar:not(:hover, :focus-visible) { opacity: 0.45; }
 
 .bar--today::before {
@@ -816,8 +819,8 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   transform: none;
   transition: opacity 220ms ease 60ms, transform 480ms var(--spring) 60ms;
 }
-/* Short or narrow bars (phones, short screens — main.js sets .is-compact): there's no
-   room under the numbers, so the explainer becomes one low panel across the chart's foot */
+/* Narrow bars (phones — main.js sets .is-compact when a bar is under 110px): the
+   explainer doesn't fit one bar, so it becomes one low panel across the chart's foot */
 .bars.is-compact .bar__tip {
   left: calc(var(--i) * (-100% - var(--bars-gap)));
   right: auto;
