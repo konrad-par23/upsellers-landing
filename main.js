@@ -219,11 +219,23 @@
     new ResizeObserver(() => layoutDock()).observe(hero);
   }
 
+  // Once the pill sticks to the top, the logo, Sign in and CTA unfold around the chapters
+  const navSides = $$('.chapters__side', nav);
+  let docked = false;
+  function setDocked(on) {
+    if (on === docked) return;
+    docked = on;
+    nav.classList.toggle('is-docked', on);
+    navSides.forEach((side) => { side.inert = !on; });
+  }
+
   const goliveSection = $('.golive');
   // A chapter lights up once the pill itself is over that section (Go live: see below)
   function updateNav() {
     const navRect = nav.getBoundingClientRect();
     const navY = navRect.top + navRect.height / 2;
+    const dockTop = parseFloat(getComputedStyle(root).getPropertyValue('--dock-top')) || 16;
+    setDocked(window.scrollY > 0 && navRect.top <= dockTop + 1);
     let ground = 'light';
     for (const s of sections) {
       const r = s.getBoundingClientRect();
@@ -251,35 +263,51 @@
   });
 
   /* ------------------------------------------------------------------
-     01 · Gain — calculator, count-up, bars
+     01 · Gain — sales scale, count-up, bars
+     The scale is a tape measure: the pointer stays in the middle and the
+     ruler slides under it. Log scale, $1K–$10M, one decade = 280px, so
+     10K / 100K / 1M each land on a dark (every-4th) tick.
      ------------------------------------------------------------------ */
   const LAYERS = [1.09, 1.03, 1.05, 1.03]; // upsells, recovery, BNPL, retarget
-  const MIN = 10_000, MID = 100_000, MAX = 1_000_000, MID_T = 0.375;
+  const SALES_MIN = 1_000, SALES_MAX = 10_000_000, SALES_START = 100_000;
+  const PX_PER_DECADE = 280, TICK = 14;
+  const X_MAX = PX_PER_DECADE * Math.log10(SALES_MAX / SALES_MIN); // 1120px of tape
+  const xOf = (v) => PX_PER_DECADE * Math.log10(v / SALES_MIN);
+  const vOf = (x) => SALES_MIN * Math.pow(10, x / PX_PER_DECADE);
 
   const gain = $('.gain');
-  const slider = $('#sales');
-  const salesOut = $('[data-sales]');
+  const scale = $('[data-scale]');
+  const ruler = $('.scale__ruler', scale);
+  const strip = $('.scale__strip', scale);
+  const valueBtn = $('.scale__value', scale);
+  const valueInput = $('.scale__input', scale);
+  const hint = $('.scale__hint', scale);
   const amountEl = $('[data-amount]');
   const barEls = $$('[data-bar]');
-  const mathSteps = $$('[data-math-step]');
-  const mathGain = $('[data-math-gain]');
-  const mathBox = $('#math');
-  const mathBtn = $('.footnote__link');
 
   const usd = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  const trimZeros = (s) => String(Number(s)); // "1.50" → "1.5", "380" stays "380"
   function short(n) {
-    if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2).replace(/\.?0+$/, '')}M`;
+    if (n >= 1_000_000) return `$${trimZeros((n / 1_000_000).toFixed(2))}M`;
     if (n >= 100_000) return `$${Math.round(n / 1000)}K`;
     return `$${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`;
   }
-
-  // Slider is log-scaled in two halves so $100K sits where the design puts it (~37.5%)
-  function valueAt(t) {
-    const v = t <= MID_T
-      ? MIN * Math.pow(MID / MIN, t / MID_T)
-      : MID * Math.pow(MAX / MID, (t - MID_T) / (1 - MID_T));
-    const step = v < 50_000 ? 1_000 : v < 200_000 ? 5_000 : 10_000;
-    return clamp(Math.round(v / step) * step, MIN, MAX);
+  // The pointer's label, as drawn: "$100k", "$2.5k", "$1.25M"
+  function pillText(n) {
+    if (n >= 1_000_000) return `$${trimZeros((n / 1_000_000).toFixed(2))}M`;
+    if (n >= 1_000) return `$${trimZeros((n / 1_000).toFixed(n < 10_000 ? 1 : 0))}k`;
+    return `$${Math.round(n)}`;
+  }
+  // Round to a step that suits the magnitude, so the value never jitters while sliding
+  function nice(v) {
+    const step = v < 10_000 ? 100 : v < 50_000 ? 1_000 : v < 200_000 ? 5_000 : v < 1_000_000 ? 10_000 : v < 5_000_000 ? 50_000 : 100_000;
+    return clamp(Math.round(v / step) * step, SALES_MIN, SALES_MAX);
+  }
+  // "250k", "1.2m", "$250,000", "250 000" → number; null if it isn't one
+  function parseMoney(str) {
+    const m = String(str).trim().toLowerCase().replace(/[$\s,_]/g, '').match(/^(\d+(?:\.\d+)?|\.\d+)(k|m|mln)?$/);
+    if (!m) return null;
+    return parseFloat(m[1]) * (m[2] === 'k' ? 1e3 : m[2] ? 1e6 : 1);
   }
 
   function ladder(sales) {
@@ -290,57 +318,320 @@
 
   let currentGain = 0;
   let counted = false;
+  let sales = SALES_START;
+  let pinned = null;            // an exact typed value, kept until the scale is moved again
+  let tapeX = xOf(SALES_START);   // tape position under the pointer, in px
 
-  function render(sales, { skipAmount = false } = {}) {
-    const steps = ladder(sales);
-    const total = steps[steps.length - 1];
-    currentGain = total - sales;
-    salesOut.textContent = usd(sales);
-    slider.setAttribute('aria-valuetext', `${usd(sales)} a month`);
-    barEls.forEach((el, i) => { el.textContent = short(steps[i]); });
-    mathSteps.forEach((el, i) => { el.textContent = usd(steps[i]); });
-    mathGain.textContent = '+' + usd(total - sales);
-    if (!skipAmount) amountEl.textContent = '+' + usd(currentGain);
+  // Rolling digits via NumberFlow (<number-flow>, loaded as a module from the CDN).
+  // Until it's defined — or if the CDN fails — the same number is written as plain text.
+  const AMOUNT_FORMAT = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 };
+  const compactFormat = (n) => ({ style: 'currency', currency: 'USD', notation: 'compact', maximumFractionDigits: n >= 1_000_000 ? 2 : n >= 100_000 ? 0 : 1 });
+  const flowReady = () => !!customElements.get('number-flow');
+  function setFlow(el, value, format, prefix = '') {
+    if (flowReady() && typeof el.update === 'function') {
+      el.format = format;
+      el.numberPrefix = prefix;
+      el.update(value);
+    } else {
+      el.textContent = prefix + new Intl.NumberFormat('en-US', format).format(value);
+    }
   }
 
-  function syncFill() {
-    slider.style.setProperty('--p', `${(slider.value / slider.max) * 100}%`);
+  // Long amounts ("+$2,142,001") step the type down so the line keeps its width
+  function setAmount(n) {
+    const text = '+' + usd(n);
+    amountEl.style.setProperty('--amount-k', Math.min(1, 8.5 / text.length).toFixed(3));
+    setFlow(amountEl, Math.round(n), AMOUNT_FORMAT, '+');
   }
 
-  slider.addEventListener('input', () => {
-    syncFill();
-    counted = true; // user took over — stop any count-up
-    render(valueAt(slider.value / slider.max));
+  function render(value, { skipAmount = false } = {}) {
+    const steps = ladder(value);
+    currentGain = steps[steps.length - 1] - value;
+    valueBtn.textContent = pillText(value);
+    ruler.setAttribute('aria-valuenow', String(Math.round(value)));
+    ruler.setAttribute('aria-valuetext', `${usd(value)} a month`);
+    barEls.forEach((el) => { const n = steps[Number(el.dataset.bar)]; setFlow(el, n, compactFormat(n)); });
+    if (!skipAmount) setAmount(currentGain);
+  }
+
+  // Move the tape; re-render the numbers only when the rounded value changes
+  function paint() {
+    const half = ruler.clientWidth / 2;
+    strip.style.transform = `translate3d(${(half - tapeX - 1).toFixed(2)}px, 0, 0)`;
+    const value = pinned ?? nice(vOf(clamp(tapeX, 0, X_MAX)));
+    if (value !== sales) {
+      sales = value;
+      counted = true; // the visitor took over — stop any count-up
+      render(value);
+      tick();
+    }
+  }
+
+  // --- a light tick each time the value steps (like a ratchet) ---
+  // Synthesised with Web Audio: a ~10ms burst of decaying noise through a band-pass.
+  // Browsers only let audio start after a click, tap or key press — scrolling and the
+  // mouse wheel don't count — so the first such gesture anywhere on the page unlocks it
+  // (see the listeners below). Before that, hover + wheel moves the scale silently.
+  let audio = null;
+  let clickBuffer = null;
+  let lastTick = 0;
+  function armSound() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!audio) {
+      audio = new AC();
+      const len = Math.round(audio.sampleRate * 0.012);
+      clickBuffer = audio.createBuffer(1, len, audio.sampleRate);
+      const data = clickBuffer.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * 0.0016));
+    }
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+  }
+  // Unlock on the visitor's first real gesture anywhere (a click on the nav, the hero CTA,
+  // anywhere), so by the time they reach the scale the wheel can tick too
+  const unlockSound = () => {
+    armSound();
+    if (audio?.state === 'running') {
+      document.removeEventListener('pointerdown', unlockSound, true);
+      document.removeEventListener('keydown', unlockSound, true);
+    }
+  };
+  document.addEventListener('pointerdown', unlockSound, true);
+  document.addEventListener('keydown', unlockSound, true);
+  function tick() {
+    if (!audio || audio.state !== 'running') return;
+    const now = audio.currentTime;
+    if (now - lastTick < 0.035) return; // a fast fling becomes a soft whirr, not noise
+    lastTick = now;
+    const src = audio.createBufferSource();
+    src.buffer = clickBuffer;
+    src.playbackRate.value = 0.92 + Math.random() * 0.16;
+    const band = audio.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 2600;
+    band.Q.value = 1.4;
+    const vol = audio.createGain();
+    vol.gain.value = 0.16;
+    src.connect(band).connect(vol).connect(audio.destination);
+    src.start(now);
+  }
+
+  // --- motion: tween, momentum, settle ---
+  let tapeRaf = 0;
+  const stopMotion = () => { cancelAnimationFrame(tapeRaf); tapeRaf = 0; };
+  function tweenTo(target, duration = 420, done) {
+    stopMotion();
+    target = clamp(target, 0, X_MAX);
+    if (reduceMotion.matches || duration === 0) { tapeX = target; paint(); done?.(); return; }
+    const from = tapeX;
+    const t0 = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    const frame = (now) => {
+      const t = clamp((now - t0) / duration, 0, 1);
+      tapeX = from + (target - from) * ease(t);
+      paint();
+      if (t < 1) tapeRaf = requestAnimationFrame(frame);
+      else { tapeRaf = 0; done?.(); }
+    };
+    tapeRaf = requestAnimationFrame(frame);
+  }
+  // Ease onto the nearest round value (and back inside the ends after an overshoot)
+  function settle() {
+    pinned = null;
+    tweenTo(xOf(nice(vOf(clamp(tapeX, 0, X_MAX)))), 280);
+  }
+  // Fling: keep the release velocity and let friction take it. A 220ms decay and a
+  // 2.5px/ms cap keep a hard flick to ~2 decades, so the value stays easy to aim.
+  function glide(velocity) {
+    stopMotion();
+    if (reduceMotion.matches || Math.abs(velocity) < 0.05) { settle(); return; }
+    let v = velocity;
+    let last = performance.now();
+    const frame = (now) => {
+      const dt = Math.min(32, now - last);
+      last = now;
+      tapeX += v * dt;
+      v *= Math.exp(-dt / 220);
+      if (tapeX < 0 || tapeX > X_MAX) v *= Math.exp(-dt / 40); // past an end: brake hard, then spring back
+      paint();
+      if (Math.abs(v) < 0.03) { tapeRaf = 0; settle(); return; }
+      tapeRaf = requestAnimationFrame(frame);
+    };
+    tapeRaf = requestAnimationFrame(frame);
+  }
+
+  // --- drag the tape ---
+  let tapeDrag = null;
+  let editing = false;
+  scale.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || editing || e.target === valueInput) return;
+    armSound();
+    stopMotion();
+    pinned = null;
+    tapeDrag = { id: e.pointerId, x: e.clientX, moved: 0, onValue: e.target === valueBtn, samples: [{ x: e.clientX, t: e.timeStamp }] };
+    try { scale.setPointerCapture(e.pointerId); } catch { /* synthetic pointer: no capture */ }
+    scale.classList.add('is-dragging');
   });
-  syncFill();
-  render(valueAt(slider.value / slider.max), { skipAmount: true });
+  scale.addEventListener('pointermove', (e) => {
+    if (!tapeDrag || e.pointerId !== tapeDrag.id) return;
+    const dx = e.clientX - tapeDrag.x;
+    tapeDrag.x = e.clientX;
+    tapeDrag.moved += Math.abs(dx);
+    // rubber band past the ends
+    tapeX -= dx * (tapeX < 0 || tapeX > X_MAX ? 0.35 : 1);
+    tapeDrag.samples.push({ x: e.clientX, t: e.timeStamp });
+    if (tapeDrag.samples.length > 8) tapeDrag.samples.shift();
+    paint();
+  });
+  function endDrag(e) {
+    if (!tapeDrag || e.pointerId !== tapeDrag.id) return;
+    const d = tapeDrag;
+    tapeDrag = null;
+    scale.classList.remove('is-dragging');
+    if (d.moved < 4) {
+      if (d.onValue) startEdit(); // a click on the pointer's value: type one
+      else settle();
+      return;
+    }
+    // release velocity from the last ~100ms of movement (px per ms; tape moves against the finger)
+    const recent = d.samples.filter((s) => e.timeStamp - s.t < 100);
+    let v = 0;
+    if (e.type === 'pointerup' && recent.length > 1) {
+      const a = recent[0], b = recent[recent.length - 1];
+      v = -(b.x - a.x) / Math.max(16, b.t - a.t);
+    }
+    glide(clamp(v * 0.85, -2.5, 2.5));
+  }
+  scale.addEventListener('pointerup', endDrag);
+  scale.addEventListener('pointercancel', endDrag);
 
-  mathBtn.addEventListener('click', () => {
-    const open = !mathBox.classList.contains('is-open');
-    mathBtn.setAttribute('aria-expanded', String(open));
-    mathBox.classList.toggle('is-open', open);
-    mathBox.inert = !open;
+  // Wheel over the scale moves the tape: sideways trackpad swipes 1:1, and a plain mouse
+  // wheel (scroll down = more) too, so on desktop you can just hover and scroll. The page
+  // only stops scrolling while the cursor is over the scale itself.
+  let wheelTimer = 0;
+  scale.addEventListener('wheel', (e) => {
+    if (editing) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1; // lines / pages → px
+    const x = e.deltaX * unit, y = e.deltaY * unit;
+    let dx;
+    if (Math.abs(x) > Math.abs(y)) dx = x;
+    else dx = Math.abs(y) >= 50 ? y * 0.4 : y; // a mouse-wheel notch (~100px) ≈ 3 ticks; trackpads stay 1:1
+    if (!dx) return;
+    e.preventDefault();
+    armSound();
+    stopMotion();
+    pinned = null;
+    tapeX = clamp(tapeX + dx, -40, X_MAX + 40);
+    paint();
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(settle, 140);
+  }, { passive: false });
+
+  // Keyboard: arrows = one tick, Page Up/Down = four ticks, Home/End = the ends, Enter = type a value
+  ruler.addEventListener('keydown', (e) => {
+    const moves = { ArrowRight: TICK, ArrowUp: TICK, ArrowLeft: -TICK, ArrowDown: -TICK, PageUp: TICK * 4, PageDown: -TICK * 4 };
+    let target = null;
+    if (e.key in moves) {
+      let x = xOf(sales);
+      let next = sales;
+      for (let i = 0; i < 4 && next === sales; i++) { x += moves[e.key]; next = nice(vOf(clamp(x, 0, X_MAX))); }
+      target = next;
+    } else if (e.key === 'Home') target = SALES_MIN;
+    else if (e.key === 'End') target = SALES_MAX;
+    else if (e.key === 'Enter') { e.preventDefault(); startEdit(); return; }
+    if (target === null) return;
+    e.preventDefault();
+    armSound();
+    pinned = null;
+    tweenTo(xOf(target), 320);
   });
 
-  function countUp(el, to, duration = 1300) {
-    if (reduceMotion.matches) { el.textContent = '+' + usd(to); return; }
-    const start = performance.now();
-    const ease = (t) => 1 - Math.pow(1 - t, 4);
-    (function frame(now) {
-      if (counted) return;
-      const t = clamp((now - start) / duration, 0, 1);
-      el.textContent = '+' + usd(to * ease(t));
-      if (t < 1) requestAnimationFrame(frame);
-      else counted = true;
-    })(start);
+  // --- click the value to type one ---
+  let hintTimer = 0;
+  function showHint(text) {
+    hint.textContent = text;
+    hint.classList.add('is-on');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hint.classList.remove('is-on'), 2400);
+  }
+  function shake() {
+    scale.classList.remove('is-shaking');
+    void scale.offsetWidth;
+    scale.classList.add('is-shaking');
+  }
+  function startEdit() {
+    if (editing) return;
+    editing = true;
+    stopMotion();
+    valueInput.value = Math.round(sales).toLocaleString('en-US');
+    valueBtn.hidden = true;
+    valueInput.hidden = false;
+    valueInput.focus();
+    valueInput.select();
+  }
+  function endEdit(commit, { refocus = true } = {}) {
+    if (!editing) return;
+    editing = false;
+    const raw = valueInput.value;
+    valueInput.hidden = true;
+    valueBtn.hidden = false;
+    if (refocus) valueBtn.focus();
+    if (!commit) return;
+    const typed = parseMoney(raw);
+    if (typed === null || typed <= 0) {
+      shake();
+      showHint('Try 250k, 1.2m or 250,000');
+      return;
+    }
+    const value = clamp(Math.round(typed), SALES_MIN, SALES_MAX);
+    if (value !== Math.round(typed)) {
+      shake();
+      showHint(value === SALES_MAX ? 'Up to $10M a month' : 'From $1K a month');
+    }
+    // slide the tape there (showing round values on the way), then hold the exact number
+    pinned = null;
+    tweenTo(xOf(value), 700, () => { pinned = value; sales = -1; paint(); });
+  }
+  valueBtn.addEventListener('click', (e) => { if (e.detail === 0) startEdit(); }); // keyboard activation
+  valueInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); armSound(); endEdit(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); endEdit(false); }
+  });
+  valueInput.addEventListener('blur', () => endEdit(true, { refocus: false }));
+
+  render(SALES_START, { skipAmount: true });
+  paint();
+  customElements.whenDefined('number-flow').then(() => {
+    const revealed = gain.classList.contains('is-in') || reduceMotion.matches;
+    setAmount(revealed ? currentGain : 0);
+    render(sales, { skipAmount: true });
+  });
+
+  // Fit the bars into the height left under the head, so the section fits one screen
+  const gainHead = $('.gain__head');
+  const barsBox = $('.bars');
+  function fitGain() {
+    const gutter = parseFloat(getComputedStyle(root).getPropertyValue('--gutter')) || 16;
+    // the bars' top margin is the room kept for the TOTAL tag on the tallest bar
+    const above = parseFloat(getComputedStyle(barsBox).marginTop) || 0;
+    const room = window.innerHeight - 2 * gutter - (gainHead.offsetTop + gainHead.offsetHeight) - above;
+    const max = isMobile.matches ? 0.9 : 1.3;
+    const s = clamp(room / 500, 0.5, max);
+    gain.style.setProperty('--bar-scale', s.toFixed(3));
+    // short or narrow bars: explainers go chart-wide (see .bars.is-compact)
+    barsBox.classList.toggle('is-compact', isMobile.matches || s < 0.85);
   }
 
-  if (!reduceMotion.matches) amountEl.textContent = '+$0';
+  // The head settles late (web fonts, NumberFlow, "/ month" wrapping on phones): refit then
+  if ('ResizeObserver' in window) new ResizeObserver(() => fitGain()).observe(gainHead);
+
+  // Reveal: start at +$0, then let NumberFlow roll up to the real figure
+  if (!reduceMotion.matches) setAmount(0);
   const gainIO = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (!entry.isIntersecting) return;
       gain.classList.add('is-in');
-      if (!counted) countUp(amountEl, currentGain);
+      if (!counted) { counted = true; setAmount(currentGain); }
       gainIO.disconnect();
     });
   }, { threshold: 0.35 });
@@ -361,9 +652,61 @@
   const statusEl = $('[data-status]', demoConnect);
   const statusText = $('[data-status-text]', demoConnect);
   const copiedEl = $('.code__copied', demoConnect);
-  const syncText = $('[data-sync-text]', demoBrand);
-  const offerBtn = $('.offer__btn', demoOffer);
   const SCRIPT = typeEl.textContent;
+
+  // Demo 2 · the logo flies from the pill into the checkout header
+  const pullIcon = $('.pull__icon', demoBrand);
+  const logoImg = $('.co__logo-img', demoBrand);
+
+  // Demo 3 · the app's funnel form
+  const pickTrigger = $('[data-pick="trigger"]', demoOffer);
+  const pickOffer = $('[data-pick="offer"]', demoOffer);
+  const variantBox = $('[data-variant]', demoOffer);
+  const numBox = $('[data-num]', demoOffer);
+  const typedEl = $('[data-typed]', demoOffer);
+  const menu = $('[data-menu]', demoOffer);
+  const opts = $$('[data-opt]', demoOffer);
+  const priceEl = $('[data-offer-price]', demoOffer);
+  const createBtn = $('[data-create]', demoOffer);
+  const fnCard = $('.fn', demoOffer);
+  const fnBoxes = [pickTrigger, pickOffer, variantBox, numBox];
+  const OFFER_PRICE = 30;
+  const PRICE_FORMAT = { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  let pricePct = 0;
+  const setPrice = (pct) => { pricePct = pct; setFlow(priceEl, OFFER_PRICE * (1 - pct / 100), PRICE_FORMAT); };
+  // NumberFlow loads from the CDN; once it's defined, write the current price through it
+  customElements.whenDefined('number-flow').then(() => setPrice(pricePct));
+
+  // A point inside a box, relative to the demo (fractions of the box, off its label)
+  function aim(el, fx = 0.82, fy = 0.62) {
+    const d = demoOffer.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left - d.left + r.width * fx, y: r.top - d.top + r.height * fy };
+  }
+  // Travel time follows distance, so short hops don't crawl and long ones don't dart
+  let cursorAt = { x: 0, y: 0 };
+  function moveCursor(p) {
+    const dist = Math.hypot(p.x - cursorAt.x, p.y - cursorAt.y);
+    const ms = Math.round(clamp(320 + dist * 1.3, 380, 820));
+    demoOffer.style.setProperty('--cd', `${ms}ms`);
+    demoOffer.style.setProperty('--cx', `${p.x}px`);
+    demoOffer.style.setProperty('--cy', `${p.y}px`);
+    cursorAt = p;
+    return ms;
+  }
+  async function press(ms = 150) {
+    demoOffer.style.setProperty('--cs', '0.85');
+    await wait(ms);
+    demoOffer.style.setProperty('--cs', '1');
+  }
+  // The product list opens under the pressed picker, at its width
+  function placeMenu(box) {
+    const c = fnCard.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    menu.style.setProperty('--menu-x', `${r.left - c.left}px`);
+    menu.style.setProperty('--menu-y', `${r.bottom - c.top + 6}px`);
+    menu.style.setProperty('--menu-w', `${r.width}px`);
+  }
 
   // Demo start states
   function resetDemos() {
@@ -372,8 +715,11 @@
     statusEl.classList.add('is-waiting');
     statusText.textContent = 'WAITING';
     demoBrand.classList.add('is-empty');
-    syncText.textContent = 'Pulling branding from Shopify…';
-    demoOffer.classList.remove('is-added', 'has-cursor', 'is-pressing');
+    demoBrand.classList.remove('is-syncing', 'is-pulled', 'is-branded');
+    demoOffer.classList.remove('has-cursor', 'is-menu', 'has-offer', 'has-discount', 'is-creating', 'is-live', 'is-pressing-create');
+    fnBoxes.forEach((b) => b.classList.remove('is-filled', 'is-open', 'has-value'));
+    typedEl.textContent = '';
+    setPrice(0);
   }
 
   // Demo end states (also the reduced-motion / skip state)
@@ -386,12 +732,19 @@
       statusText.textContent = 'CONNECTED';
     },
     () => {
+      logoImg.getAnimations().forEach((an) => an.cancel());
       demoBrand.classList.remove('is-syncing', 'is-empty');
-      syncText.textContent = 'Branding pulled from Shopify';
+      demoBrand.classList.add('is-pulled', 'is-branded');
     },
     () => {
-      demoOffer.classList.remove('has-cursor', 'is-pressing');
-      demoOffer.classList.add('is-added');
+      demoOffer.classList.remove('has-cursor', 'is-menu', 'is-creating', 'is-pressing-create');
+      opts.forEach((o) => o.classList.remove('is-hover'));
+      fnBoxes.forEach((b) => b.classList.remove('is-open'));
+      [pickTrigger, pickOffer, variantBox].forEach((b) => b.classList.add('is-filled'));
+      numBox.classList.add('has-value');
+      typedEl.textContent = '15';
+      setPrice(15);
+      demoOffer.classList.add('has-offer', 'has-discount', 'is-live');
     },
   ];
 
@@ -416,36 +769,98 @@
       await wait(400);
     },
     async (alive) => {
+      // 1 · the pill pulls from Shopify
       demoBrand.classList.add('is-syncing');
-      await wait(850); if (!alive()) return;
+      await wait(1000); if (!alive()) return;
       demoBrand.classList.remove('is-syncing');
-      syncText.textContent = 'Branding pulled from Shopify';
-      await wait(120); if (!alive()) return;
+      demoBrand.classList.add('is-pulled');
+      // 2 · the logo leaves the pill's icon and lands in the header: one trip, long settle
+      const from = pullIcon.getBoundingClientRect();
+      const to = logoImg.getBoundingClientRect();
       demoBrand.classList.remove('is-empty');
+      const flight = logoImg.animate([
+        { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`, opacity: 0 },
+        { opacity: 1, offset: 0.2 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 780, easing: 'cubic-bezier(0.45, 0, 0.1, 1)' });
+      await wait(620); if (!alive()) return;
+      // 3 · the store color runs down the page: link, radio, button
+      demoBrand.classList.add('is-branded');
       await wait(1100);
     },
     async (alive) => {
-      const btnBox = offerBtn.getBoundingClientRect();
-      const demoBox = demoOffer.getBoundingClientRect();
-      const tx = btnBox.left - demoBox.left + btnBox.width * 0.62;
-      const ty = btnBox.top - demoBox.top + btnBox.height * 0.45;
-      demoOffer.style.setProperty('--cx', `${demoBox.width + 10}px`);
-      demoOffer.style.setProperty('--cy', `${demoBox.height - 20}px`);
+      const at = async (ms) => { await wait(ms); return alive(); };
+      // Enter from the lower right, outside the card
+      const d = demoOffer.getBoundingClientRect();
+      const go = async (p, hold = 110) => at(moveCursor(p) + hold);
       demoOffer.style.setProperty('--cs', '1');
-      await wait(30); if (!alive()) return;
+      moveCursor({ x: d.width + 12, y: d.height - 30 });
+      demoOffer.style.setProperty('--cd', '0ms');
+      if (!(await at(40))) return;
       demoOffer.classList.add('has-cursor');
-      demoOffer.style.setProperty('--cx', `${tx}px`);
-      demoOffer.style.setProperty('--cy', `${ty}px`);
-      await wait(1000); if (!alive()) return;
-      demoOffer.classList.add('is-pressing');
-      demoOffer.style.setProperty('--cs', '0.85');
-      await wait(160); if (!alive()) return;
-      demoOffer.classList.remove('is-pressing');
-      demoOffer.style.setProperty('--cs', '1');
-      demoOffer.classList.add('is-added');
-      await wait(700); if (!alive()) return;
+
+      // 1 · When they buy → Face Serum
+      if (!(await go(aim(pickTrigger), 160))) return;
+      await press(); if (!alive()) return;
+      placeMenu(pickTrigger);
+      pickTrigger.classList.add('is-open');
+      demoOffer.classList.add('is-menu');
+      if (!(await at(260))) return;
+      if (!(await go(aim(opts[0], 0.72, 0.6), 0))) return;
+      opts[0].classList.add('is-hover');
+      if (!(await at(160))) return;
+      await press(); if (!alive()) return;
+      demoOffer.classList.remove('is-menu');
+      pickTrigger.classList.remove('is-open');
+      pickTrigger.classList.add('is-filled');
+      if (!(await at(140))) return;
+      variantBox.classList.add('is-filled');
+      opts[0].classList.remove('is-hover');
+
+      // 2 · Offer them → Mineral SPF 30
+      if (!(await at(260))) return;
+      if (!(await go(aim(pickOffer)))) return;
+      await press(); if (!alive()) return;
+      placeMenu(pickOffer);
+      pickOffer.classList.add('is-open');
+      demoOffer.classList.add('is-menu');
+      if (!(await at(240))) return;
+      if (!(await go(aim(opts[1], 0.74, 0.6), 0))) return;
+      opts[1].classList.add('is-hover');
+      if (!(await at(160))) return;
+      await press(); if (!alive()) return;
+      demoOffer.classList.remove('is-menu');
+      pickOffer.classList.remove('is-open');
+      pickOffer.classList.add('is-filled');
+      demoOffer.classList.add('has-offer');
+      if (!(await at(200))) return;
+      opts[1].classList.remove('is-hover');
+
+      // 3 · 15% off: the offer price rolls with each digit
+      if (!(await go(aim(numBox, 0.72, 0.64)))) return;
+      await press(); if (!alive()) return;
+      numBox.classList.add('is-open');
+      if (!(await at(320))) return;
+      typedEl.textContent = '1'; numBox.classList.add('has-value'); setPrice(1);
+      demoOffer.classList.add('has-discount');
+      if (!(await at(200))) return;
+      typedEl.textContent = '15'; setPrice(15);
+      if (!(await at(560))) return;
+
+      // 4 · Create funnel → Live
+      numBox.classList.remove('is-open');
+      if (!(await go(aim(createBtn, 0.8, 0.68), 140))) return;
+      demoOffer.classList.add('is-pressing-create');
+      await press(140); if (!alive()) return;
+      demoOffer.classList.remove('is-pressing-create');
+      demoOffer.classList.add('is-creating');
+      if (!(await at(650))) return;
+      demoOffer.classList.remove('is-creating');
+      demoOffer.classList.add('is-live');
+      if (!(await at(500))) return;
+      // the cursor steps off so "Live" reads clean
+      if (!(await go({ x: d.width + 12, y: d.height + 20 }, 0))) return;
       demoOffer.classList.remove('has-cursor');
-      await wait(400);
     },
   ];
 
@@ -547,11 +962,9 @@
   new IntersectionObserver(([e]) => golive.classList.toggle('is-visible', e.isIntersecting)).observe(golive);
 
   /* ------------------------------------------------------------------
-     Big screens — grow the hero cards and the chart with the viewport
+     Big screens — grow the hero cards with the viewport
      ------------------------------------------------------------------ */
   const heroTitle = $('.hero__title');
-  const gainSection = $('.gain');
-  const barsBox = $('.bars');
 
   function fitLarge() {
     // Hero deck: only in the side-by-side layout above 1320px
@@ -575,18 +988,6 @@
       stack.style.removeProperty('--deck-scale');
       stack.style.removeProperty('--toast-scale');
     }
-
-    // Chart: bars grow into the extra height, but never under the slider column
-    if (getComputedStyle(barsBox).position === 'absolute') {
-      const cs = getComputedStyle(gainSection);
-      const contentW = gainSection.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-      // tallest bar (500) + TOTAL tag must stay clear of the amount block at the top
-      const byHeight = (gainSection.clientHeight - 360) / 500;
-      const byWidth = (contentW - 504) / 700;
-      gainSection.style.setProperty('--chart-scale', clamp(Math.min(byHeight, byWidth), 1, 1.5).toFixed(3));
-    } else {
-      gainSection.style.removeProperty('--chart-scale');
-    }
   }
 
   /* ------------------------------------------------------------------
@@ -605,6 +1006,9 @@
 
   function onResize() {
     fitLarge();
+    fitGain();
+    requestAnimationFrame(fitGain); // once media-query styles have settled (phone ↔ desktop switch)
+    paint();
     layoutDock();
     layoutRail();
     placeGlider();
@@ -621,5 +1025,6 @@
   document.fonts?.ready.then(onResize);
 
   fitLarge();
+  fitGain();
   onScroll();
 })();
