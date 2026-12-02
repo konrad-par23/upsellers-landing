@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mark Patterns</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Geist+Mono:wght@500&family=Inter:wght@400;500;600&display=swap" />
+  <style>
+    :root { --ink: #0c2116; --forest: #1e5b37; --moss: #3e5a47; --sage: #5b7564; --mist: #c3d6c3; --fog: #a9c0ae; --paper: #f4f8ec; --chartreuse: #d6f500; --lime-wash: #ecffb6; --panel: #f2f5ee; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 16px; background: #fff; color: var(--ink); font: 16px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    h1, h2, p { margin: 0; }
+    .display { font-family: Archivo, system-ui, sans-serif; font-stretch: 125%; font-variation-settings: "wdth" 125; font-weight: 800; letter-spacing: -0.03em; }
+    .mono { font: 500 12px/16px "Geist Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; }
+
+    .top { position: sticky; top: 16px; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; padding: 14px 20px; margin-bottom: 16px; border-radius: 20px; background: rgba(12, 33, 22, 0.94); color: var(--paper); }
+    .top h1 { font-size: 18px; margin-right: auto; }
+    .ctl { display: flex; align-items: center; gap: 8px; color: var(--fog); }
+    .ctl input { width: 96px; accent-color: var(--chartreuse); }
+    .seg { display: flex; padding: 3px; border-radius: 999px; background: rgba(244, 248, 236, 0.1); }
+    .seg button { font: inherit; border: 0; padding: 5px 10px; border-radius: 999px; background: none; color: var(--mist); cursor: pointer; }
+    .seg button[aria-pressed=true] { background: var(--chartreuse); color: var(--ink); }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .swatch { position: relative; height: 380px; border-radius: 28px; overflow: hidden; background: var(--g-bg); }
+    .swatch svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--g-motif); }
+    .fade .swatch svg.bg { -webkit-mask-image: radial-gradient(120% 90% at 50% 100%, #000 10%, transparent 75%); mask-image: radial-gradient(120% 90% at 50% 100%, #000 10%, transparent 75%); }
+    .swatch__meta { position: absolute; left: 24px; right: 24px; bottom: 20px; display: flex; flex-direction: column; gap: 4px; }
+    .swatch__meta h2 { font-size: 24px; line-height: 28px; color: var(--g-fg); }
+    .swatch__meta p { max-width: 460px; font-size: 14px; line-height: 20px; color: var(--g-sub); }
+    .swatch__num { position: absolute; top: 20px; left: 24px; color: var(--g-sub); }
+
+    /* grounds */
+    [data-ground=paper] { --g-bg: var(--paper); --g-motif: var(--forest); --g-fg: var(--ink); --g-sub: var(--moss); }
+    [data-ground=lime] { --g-bg: radial-gradient(90% 80% at 50% 110%, #dff58a, #ecffb6 55%, #f6fbe6); --g-motif: var(--forest); --g-fg: var(--ink); --g-sub: var(--moss); }
+    [data-ground=forest] { --g-bg: radial-gradient(90% 90% at 30% 20%, #2c6a3c, #15301d 70%); --g-motif: var(--lime-wash); --g-fg: var(--paper); --g-sub: var(--mist); }
+    [data-ground=ink] { --g-bg: var(--ink); --g-motif: var(--chartreuse); --g-fg: var(--paper); --g-sub: var(--fog); }
+
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } .top h1 { width: 100%; } }
+  </style>
+</head>
+<body class="fade">
+  <header class="top">
+    <h1 class="display">Patterns from the mark</h1>
+    <span class="ctl mono">Ground <span class="seg" data-ctl="ground"><button aria-pressed="true">paper</button><button>lime</button><button>forest</button><button>ink</button></span></span>
+    <span class="ctl mono">Draw <span class="seg" data-ctl="mode"><button aria-pressed="true">fill</button><button>line</button></span></span>
+    <label class="ctl mono">Scale <input type="range" min="0.15" max="0.8" step="0.01" value="0.32" data-ctl="scale" /></label>
+    <label class="ctl mono">Strength <input type="range" min="0.02" max="0.3" step="0.01" value="0.07" data-ctl="alpha" /></label>
+    <span class="ctl mono">Fade <span class="seg" data-ctl="fade"><button aria-pressed="true">on</button><button>off</button></span></span>
+  </header>
+
+  <!-- The three parts of the mark, each moved so its own centre sits at 0,0 (logo units, 180 u box) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="dia" transform="translate(-120 -60)" d="M112.9 34.733C115.466 33.023 116.749 32.167 118.136 31.835C119.361 31.541 120.639 31.541 121.864 31.835C123.251 32.167 124.534 33.023 127.1 34.733L162.005 58.003C163.006 58.671 163.507 59.005 163.681 59.425C163.834 59.793 163.834 60.207 163.681 60.575C163.507 60.995 163.006 61.329 162.005 61.997L127.988 84.675C125.101 86.599 123.657 87.562 122.097 87.936C120.719 88.266 119.281 88.266 117.903 87.936C116.343 87.562 114.899 86.599 112.012 84.675L77.995 61.997C76.994 61.329 76.493 60.995 76.319 60.575C76.166 60.207 76.166 59.793 76.319 59.425C76.493 59.005 76.994 58.671 77.995 58.003Z"/>
+      <path id="chev" transform="translate(-120 -99)" d="M75 76.503C75 75.046 75 74.318 75.304 73.916C75.568 73.567 75.973 73.35 76.411 73.324C76.913 73.294 77.519 73.698 78.731 74.506L106.465 92.995C109.362 94.926 112.125 96.834 115.572 97.66C118.483 98.358 121.517 98.358 124.428 97.66C127.875 96.834 130.638 94.926 133.535 92.995L161.269 74.506C162.481 73.698 163.087 73.294 163.589 73.324C164.027 73.35 164.432 73.567 164.696 73.916C165 74.318 165 75.046 165 76.503L165 95.643C165 97.991 165 99.165 164.676 100.23C164.39 101.174 163.92 102.051 163.294 102.813C162.587 103.673 161.61 104.325 159.656 105.627L150.176 111.948C139.27 119.218 133.817 122.853 127.923 124.266C122.715 125.514 117.285 125.514 112.077 124.266C106.183 122.853 100.73 119.218 89.824 111.948L80.344 105.627C78.39 104.325 77.413 103.673 76.706 102.813C76.08 102.051 75.61 101.174 75.324 100.23C75 99.165 75 97.991 75 95.643Z"/>
+      <path id="u" transform="translate(-120 -120)" d="M30 96.422C30 94.074 30 92.9 30.324 91.834C30.61 90.891 31.08 90.013 31.706 89.252C32.413 88.391 33.39 87.74 35.344 86.438L61.269 69.154C62.481 68.346 63.087 67.942 63.589 67.972C64.027 67.998 64.432 68.215 64.696 68.564C65 68.966 65 69.694 65 71.151L65 120A55 55 0 0 0 175 120L175 71.151C175 69.694 175 68.966 175.304 68.564C175.568 68.215 175.973 67.998 176.411 67.972C176.913 67.942 177.519 68.346 178.731 69.154L204.656 86.438C206.61 87.74 207.587 88.391 208.294 89.252C208.92 90.013 209.39 90.891 209.676 91.834C210 92.9 210 94.074 210 96.422L210 120A90 90 0 0 1 30 120Z"/>
+      <g id="mark"><use href="#u"/><use href="#chev" y="-21"/><use href="#dia" y="-60"/></g>
+    </defs>
+  </svg>
+
+  <main class="grid" id="grid"></main>
+
+  <script>
+    // Each pattern: one tile (W × H, logo units) and the shapes placed in it.
+    // s = shape id, x/y = centre, r = rotation, o = relative strength.
+    const P = [
+      { name: 'Layers', note: 'The chevron stacked on its own 10 u gap, column after column. Reads as layers piling up, the revenue story in one motif.',
+        W: 125, H: 39, items: [{ s: 'chev', x: 62.5, y: 19.5 }] },
+      { name: 'Layers · drift', note: 'Same stack, every other column dropped half a step, so the bands zigzag across instead of running in rows.',
+        W: 250, H: 39, items: [{ s: 'chev', x: 62.5, y: 0 }, { s: 'chev', x: 187.5, y: 19.5 }] },
+      { name: 'Ascent', note: 'The mark\'s top half on repeat: a diamond with three chevrons fading under it, half-dropped. Sparse enough for a whole section.',
+        W: 240, H: 260, items: [
+          { s: 'dia', x: 60, y: 40 }, { s: 'chev', x: 60, y: 79, o: 0.7 }, { s: 'chev', x: 60, y: 118, o: 0.45 }, { s: 'chev', x: 60, y: 157, o: 0.25 },
+          { s: 'dia', x: 180, y: 170 }, { s: 'chev', x: 180, y: 209, o: 0.7 }, { s: 'chev', x: 180, y: 248, o: 0.45 }, { s: 'chev', x: 180, y: 287, o: 0.25 } ] },
+      { name: 'Harlequin', note: 'The diamond on its own 2:3 lattice with the logo\'s gap. Every other one at half strength gives a quiet checker.',
+        W: 100, H: 66.67, items: [{ s: 'dia', x: 0, y: 0 }, { s: 'dia', x: 50, y: 33.33, o: 0.45 }] },
+      { name: 'Bloom', note: 'Four diamonds turned 90° around one point, tips in. A four-petal flower on a half-drop grid.',
+        W: 240, H: 240, items: [0, 90, 180, 270].flatMap((r) => [
+          { s: 'dia', x: 0, y: 0, r, off: 50 }, { s: 'dia', x: 120, y: 120, r: r + 45, off: 50, o: 0.5 } ]) },
+      { name: 'Converge', note: 'Four chevrons turned 90° apart, all pointing at one centre, with the diamond small in the middle. Everything comes back to one store.',
+        W: 260, H: 260, items: [0, 90, 180, 270].flatMap((r) => [
+          { s: 'chev', x: 65, y: 65, r, pre: -62 }, { s: 'chev', x: 195, y: 195, r, pre: -62, o: 0.45 } ])
+          .concat([{ s: 'dia', x: 65, y: 65, k: 0.5 }, { s: 'dia', x: 195, y: 195, k: 0.5, o: 0.45 }]) },
+      { name: 'Scales', note: 'The U ring turned upside down on overlapping rows, each covering the one above. A scallop (seigaiha) drawn from the logo\'s bowl.',
+        W: 180, H: 90, occlude: true, items: [{ s: 'u', x: 0, y: 0, r: 180 }, { s: 'u', x: 90, y: 45, r: 180 }] },
+      { name: 'Turn', note: 'The whole mark, half-dropped and turned 180° every other time, so the Us interlock.',
+        W: 260, H: 260, items: [{ s: 'mark', x: 65, y: 65 }, { s: 'mark', x: 195, y: 195, r: 180, o: 0.55 }] },
+    ];
+
+    const state = { ground: 'paper', mode: 'fill', scale: 0.32, alpha: 0.07, fade: 'on' };
+
+    function patternSvg(p, i) {
+      const id = 'pat' + i;
+      // copy every shape onto the 8 neighbouring tiles so anything crossing an edge wraps
+      const uses = [];
+      for (const dy of [-p.H, 0, p.H]) for (const dx of [-p.W, 0, p.W]) for (const it of p.items) {
+        const off = (it.off ? ` translate(${it.off} 0)` : '') + (it.pre ? ` translate(0 ${it.pre})` : '') + (it.k ? ` scale(${it.k})` : '');
+        uses.push({ y: it.y + dy, html: `<use href="#${it.s}" transform="translate(${it.x + dx} ${it.y + dy}) rotate(${it.r || 0})${off}" opacity="${it.o ?? 1}"/>` });
+      }
+      if (p.occlude) uses.sort((a, b) => a.y - b.y); // lower rows cover the ones above
+      const line = state.mode === 'line' || p.occlude;
+      const paint = line
+        ? `style="fill:${p.occlude ? 'var(--occ)' : 'none'}" stroke="currentColor" stroke-width="1.2" vector-effect="non-scaling-stroke"`
+        : 'fill="currentColor"';
+      return `<svg class="bg" aria-hidden="true"><defs><pattern id="${id}" width="${p.W}" height="${p.H}" patternUnits="userSpaceOnUse" patternTransform="scale(${state.scale})">
+        <g ${paint}>${uses.map((u) => u.html).join('')}</g></pattern></defs>
+        <rect width="100%" height="100%" fill="url(#${id})" opacity="${line ? Math.min(1, state.alpha * 2.4) : state.alpha}"/></svg>`;
+    }
+
+    function render() {
+      document.body.classList.toggle('fade', state.fade === 'on');
+      const occ = { paper: '#f4f8ec', lime: '#ecffb6', forest: '#1d3f27', ink: '#0c2116' }[state.ground];
+      document.getElementById('grid').innerHTML = P.map((p, i) => `
+        <section class="swatch" data-ground="${state.ground}" style="--occ:${occ}">
+          ${patternSvg(p, i)}
+          <span class="swatch__num mono">${String(i + 1).padStart(2, '0')}</span>
+          <div class="swatch__meta"><h2 class="display">${p.name}</h2><p>${p.note}</p></div>
+        </section>`).join('');
+    }
+
+    document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      seg.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      state[seg.dataset.ctl] = b.textContent; render();
+    }));
+    document.querySelectorAll('input[data-ctl]').forEach((inp) => inp.addEventListener('input', () => { state[inp.dataset.ctl] = +inp.value; render(); }));
+    render();
+  </script>
+</body>
+</html>

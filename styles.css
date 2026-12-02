@@ -516,8 +516,16 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 /* Swaps to the upsell of whichever merchant is in front */
 .toast { transition: opacity 260ms ease, transform 520ms var(--spring); }
 .toast.is-swapping { opacity: 0; transform: translateY(-10px) scale(0.94); transition: opacity 180ms ease, transform 220ms ease-in; }
-.toast__icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--chartreuse); flex-shrink: 0; }
-.toast__icon svg { width: 18px; height: 18px; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.toast__thumb {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #d8d4cc;
+}
+@supports (corner-shape: squircle) { .toast__thumb { corner-shape: squircle; border-radius: 16px; } }
+.toast__thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .toast__text { display: flex; flex-direction: column; gap: 2px; }
 .toast__text strong { font-weight: 600; font-size: 14px; line-height: 18px; color: var(--ink); }
 .toast__text span { font-size: 12px; line-height: 16px; color: var(--sage); }
@@ -546,6 +554,26 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   background-image: radial-gradient(circle farthest-corner at 50% 0% in oklab, oklab(100% 0 0 / 90%) 0%, oklab(100% 0 0 / 0%) 60%);
   scroll-margin-top: var(--gutter);
 }
+
+/* Glow behind everything: a soft green wash that rises from the bottom with the sales.
+   main.js sets --fill (0 = hidden below the section, 1 = the wash reaches the top).
+   The layer is taller than the section, so its soft top edge still fades out at --fill: 1. */
+.gain__glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 135%;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(in oklab to top,
+    oklab(68.2% -0.123 0.103 / 30%) 0%,
+    oklab(68.2% -0.123 0.103 / 16%) 45%,
+    oklab(68.2% -0.123 0.103 / 0%) 100%);
+  transform: translateY(calc((1 - var(--fill, 0)) * 100%));
+  transition: transform 1100ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) { .gain__glow { transition: none; } }
 
 .gain__head { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .gain__head > .label:first-child { margin-bottom: clamp(10px, 1.8svh, 18px); }
@@ -980,7 +1008,7 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 .step__copy { display: flex; flex-direction: column; gap: 12px; padding-right: 24px; }
 .step__head { display: flex; align-items: center; gap: 14px; }
 .step__title { font-size: 28px; line-height: 32px; letter-spacing: -0.03em; color: var(--ink); }
-/* Step icon: a quiet tile that tips over a few degrees and straightens once its step is done */
+/* Step icon: a dark tile that tips over a few degrees and straightens once its step is done */
 .step__icon {
   display: grid;
   place-items: center;
@@ -988,15 +1016,51 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   height: 44px;
   flex-shrink: 0;
   border-radius: 13px;
-  background: var(--panel);
-  box-shadow: inset 0 0 0 1px rgba(12, 33, 22, 0.08);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px rgba(236, 255, 182, 0.1);
   rotate: -6deg;
-  transition: rotate 700ms var(--spring), background-color 300ms ease;
+  transition: rotate 700ms var(--spring);
+  --ico-ink: var(--mist);
+  --ico-ac: var(--chartreuse);
+  --ico-ac-w: 2;
+  --ico-hl: rgba(214, 245, 0, 0.32);
+  --ico-hl-w: 3.6;
+  --ico-hl-blur: blur(2px);
 }
 .step--right .step__icon { rotate: 6deg; }
-.step__icon svg { width: 22px; height: 22px; fill: none; stroke: var(--ink); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.step__icon .fill { fill: var(--ink); stroke: none; }
+/* Icons: Iconoir line icons (iconoir.com, MIT), inlined. Each one is split into ink and one
+   accent detail (.ico__ac) drawn over a chartreuse stroke (.ico__hl). On a dark tile the
+   accent turns chartreuse and the stroke under it blurs into a glow. Every path has
+   pathLength="1", so the line can draw itself. */
+.ico { display: block; fill: none; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.ico path { stroke-dasharray: 1 1; transition: stroke 300ms ease; }
+.ico__ink { stroke: var(--ico-ink, var(--ink)); stroke-width: 1.6; }
+.ico__ac { stroke: var(--ico-ac, var(--ink)); stroke-width: var(--ico-ac-w, 1.6); }
+.ico__hl { stroke: var(--ico-hl, var(--chartreuse)); stroke-width: var(--ico-hl-w, 4.6); filter: var(--ico-hl-blur, none); }
+/* Dark tile: mist line, chartreuse accent, glow behind it */
+.ico-dark {
+  --ico-ink: var(--mist);
+  --ico-ac: var(--chartreuse);
+  --ico-ac-w: 2;
+  --ico-hl: rgba(214, 245, 0, 0.32);
+  --ico-hl-w: 3.6;
+  --ico-hl-blur: blur(2px);
+}
+/* Hidden until drawn (JS only): ink first, then the glow, then the accent on top of it */
+.js .ico path {
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 900ms var(--ease-in-out) var(--draw-d, 0ms), opacity 200ms ease var(--draw-d, 0ms), stroke 300ms ease;
+}
+.js .ico :is(.ico__hl, .ico__ac) { opacity: 0; }
+.js .ico .ico__hl { --draw-d: calc(var(--draw-at, 0ms) + 420ms); transition-duration: 520ms, 120ms, 300ms; }
+.js .ico .ico__ac { --draw-d: calc(var(--draw-at, 0ms) + 640ms); transition-duration: 480ms, 120ms, 300ms; }
+.js .ico .ico__ink { --draw-d: var(--draw-at, 0ms); }
+
+.step__icon .ico { width: 30px; height: 30px; }
 .step:has(.rail__node.is-done) .step__icon { rotate: 0deg; }
+/* The whole icon draws, accent and all, as its step slides in */
+.step__icon { --draw-at: 250ms; }
+.js .step.is-in .step__icon .ico path { stroke-dashoffset: 0; opacity: 1; }
 .step__text { font-size: 16px; line-height: 24px; color: var(--moss); }
 
 .demo {
@@ -1018,6 +1082,18 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 }
 /* the UI sits above the grain overlay */
 .demo > * { position: relative; z-index: 1; }
+/* "Ascent" pattern (assets/patterns), light version: rises from the bottom edge, under the UI */
+.demo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("assets/patterns/ascent-light.svg") 50% 100% / 84px 91px repeat;
+  opacity: 0.09;
+  -webkit-mask-image: radial-gradient(130% 80% at 50% 100%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(130% 80% at 50% 100%, #000 10%, transparent 70%);
+}
 
 /* Demo 1 · connect */
 .store {
@@ -1375,6 +1451,29 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   scroll-margin-top: var(--gutter);
 }
 .golive > :not(.golive__mark) { position: relative; z-index: 1; }
+/* "Ascent" pattern (assets/patterns): the mark's diamond and fading chevrons, rising faintly
+   from the bottom edge, over the aurora and under the copy */
+.golive::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: url("assets/patterns/ascent-dark.svg") 50% 100% / 84px 91px repeat;
+  opacity: 0.07;
+  -webkit-mask-image: radial-gradient(120% 75% at 50% 100%, #000 15%, transparent 72%);
+  mask-image: radial-gradient(120% 75% at 50% 100%, #000 15%, transparent 72%);
+}
+/* Both pattern layers fade in (and settle up a little) when their section comes in */
+.js :is(.demo, .golive)::before {
+  opacity: 0;
+  translate: 0 24px;
+  transition: opacity 1600ms var(--ease-out) var(--pattern-d, 200ms), translate 1800ms var(--ease-out) var(--pattern-d, 200ms);
+}
+.js .golive::before { --pattern-d: 700ms; } /* after the headline words */
+.js .step.is-in .demo::before { opacity: 0.09; translate: 0 0; }
+.js .demo::before { --pattern-d: 450ms; } /* once the card has slid in */
+.js .golive.is-in::before { opacity: 0.07; translate: 0 0; }
 .golive__mark {
   position: absolute;
   left: 50%;
@@ -1445,7 +1544,7 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
 /* Pause off-screen; hold still for reduced motion */
 .golive:not(.is-visible) .aurora * , .golive:not(.is-visible) .aurora__layer { animation-play-state: paused; }
 
-.golive__block { display: flex; flex-direction: column; align-items: center; gap: 40px; scroll-margin-top: 120px; }
+.golive__block { display: flex; flex-direction: column; align-items: center; gap: 40px; max-width: 100%; scroll-margin-top: 120px; }
 .golive__title {
   font-size: 132px;
   line-height: 124px;
@@ -1464,11 +1563,11 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   100% { box-shadow: 0 20px 48px -16px rgba(214, 245, 0, 0.45), 0 0 0 0 rgba(214, 245, 0, 0); }
 }
 
-.reassure { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 20px; }
+.reassure { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 28px; }
 .reassure li {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 10px;
   font-family: var(--font-mono);
   font-weight: 500;
   font-size: 12px;
@@ -1476,7 +1575,21 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   letter-spacing: 0.08em;
   color: var(--fog);
 }
-.reassure li + li::before { content: ""; width: 4px; height: 4px; border-radius: 4px; background: rgba(214, 245, 0, 0.6); }
+/* Icon tile on the dark ground (with .ico-dark on the tile) */
+.reassure__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: rgba(236, 255, 182, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(236, 255, 182, 0.12);
+}
+@supports (corner-shape: squircle) { .reassure__icon { corner-shape: squircle; border-radius: 15px; } }
+.reassure__icon .ico { width: 24px; height: 24px; }
+.reassure li { --draw-at: calc(760ms + var(--n, 0) * 140ms); }
+.js .golive.is-in .reassure .ico path { stroke-dashoffset: 0; opacity: 1; }
 
 .footer {
   display: flex;
@@ -1619,6 +1732,7 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
   .step__title { font-size: 24px; line-height: 28px; }
   .demo { height: auto; min-height: 280px; }
   .step__icon { width: 40px; height: 40px; border-radius: 12px; }
+  .step__icon .ico { width: 27px; height: 27px; }
   /* Demo 2: same slice of checkout, closer insets, still bled off the bottom */
   .demo--brand { height: 350px; min-height: 0; padding: 36px 12px 0; }
   .pull { left: 50%; right: auto; translate: -50% 0; }
@@ -1670,6 +1784,8 @@ html:not(.js) .card:nth-child(3) { z-index: 1; transform: translate(-50%, -50%) 
    Reduced motion: final states, no easing
    -------------------------------------------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
+  .js .ico path { transition: none; stroke-dashoffset: 0; }
+  .js .ico :is(.ico__ac, .ico__hl) { opacity: 1; }
   html { scroll-behavior: auto; }
   *, *::before, *::after {
     animation-duration: 0.001ms !important;

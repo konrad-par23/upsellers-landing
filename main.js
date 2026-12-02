@@ -51,6 +51,9 @@
   const toast = $('.toast', stack);
   const toastTitle = $('[data-upsell-title]', toast);
   const toastMeta = $('[data-upsell-meta]', toast);
+  const toastThumb = $('[data-upsell-thumb]', toast);
+  // warm the cache so a swapped-in thumbnail is there before the toast fades back in
+  $$('[data-upsell-img]', stack).forEach((card) => { new Image().src = card.dataset.upsellImg; });
 
   const DC = {
     depth: 110,       // z distance between cards (px)
@@ -79,7 +82,6 @@
   const n = deck.length;
 
   let pos = 0;
-  let focus = 0;
   let tweenRaf = 0;
 
   function layoutDeck(p) {
@@ -103,7 +105,7 @@
     }
   }
 
-  function tweenDeck(target) {
+  function tweenDeck(target, onStep) {
     cancelAnimationFrame(tweenRaf);
     const from = pos;
     const start = performance.now();
@@ -111,25 +113,32 @@
       const t = clamp((now - start) / DC.duration, 0, 1);
       pos = from + (target - from) * easeOut(t);
       layoutDeck(pos);
+      onStep?.(t);
       if (t < 1) tweenRaf = requestAnimationFrame(step);
       else { pos = ((target % n) + n) % n; layoutDeck(pos); }
     };
     tweenRaf = requestAnimationFrame(step);
   }
 
-  function swapToast(card) {
-    toast.classList.add('is-swapping');
-    setTimeout(() => {
-      toastTitle.textContent = card.dataset.upsell;
-      toastMeta.textContent = card.dataset.upsellMeta;
-      toast.classList.remove('is-swapping');
-    }, 380);
+  function fillToast(card) {
+    toastTitle.textContent = card.dataset.upsell;
+    toastMeta.textContent = card.dataset.upsellMeta;
+    if (toastThumb) toastThumb.src = card.dataset.upsellImg;
   }
 
+  // The toast swaps inside the deck's own tween (not on a timer), so its product always
+  // belongs to the card coming to the front, even when the browser slows or pauses frames.
   function advance() {
-    focus = (focus + 1) % n;
-    tweenDeck(Math.round(pos) + 1);
-    swapToast(deck[focus]);
+    const target = Math.round(pos) + 1;
+    const card = deck[((target % n) + n) % n];
+    let swapped = false;
+    toast.classList.add('is-swapping');
+    tweenDeck(target, (t) => {
+      if (swapped || t < 0.4) return;
+      swapped = true;
+      fillToast(card);
+      toast.classList.remove('is-swapping');
+    });
   }
 
   let heroVisible = true;
@@ -363,7 +372,23 @@
     });
   }
 
+  // Green glow behind the section: rises from the bottom with the sales, on the scale's own
+  // log axis ($1K → a sliver at the foot, $10M → up to the top). CSS eases it (see .gain__glow);
+  // it stays down until the section scrolls in, then rises with the count-up.
+  const glow = (() => {
+    const el = $('.gain__glow', gain);
+    if (!el) return { set() {}, reveal() {} };
+    const levelOf = (v) => 0.08 + 0.92 * Math.pow(clamp(xOf(v) / X_MAX, 0, 1), 1.4);
+    let level = 0, live = false;
+    const apply = () => { if (live) el.style.setProperty('--fill', level.toFixed(4)); };
+    return {
+      set(v) { level = levelOf(v); apply(); },
+      reveal() { live = true; apply(); },
+    };
+  })();
+
   function render(value, { skipAmount = false } = {}) {
+    glow.set(value);
     const steps = ladder(value);
     currentGain = steps[steps.length - 1] - value;
     valueBtn.textContent = pillText(value);
@@ -658,6 +683,7 @@
     entries.forEach((entry) => {
       if (!entry.isIntersecting) return;
       gain.classList.add('is-in');
+      glow.reveal();
       if (!counted) { counted = true; setAmount(currentGain); }
       gainIO.disconnect();
     });

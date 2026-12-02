@@ -102,24 +102,24 @@
       <div class="stack-wrap">
         <div class="stack" role="group" aria-roledescription="carousel" aria-label="Merchants using Upsellers">
           <div class="stack__stage reveal" style="--d: 240ms">
-            <figure class="card" data-tilt="3" data-upsell="Glow Serum added" data-upsell-meta="+$12 on order #1042">
+            <figure class="card" data-tilt="3" data-upsell="Glow Serum added" data-upsell-img="assets/thumbs/glow-serum.jpg" data-upsell-meta="+$12 on order #1042">
               <div class="card__photo grain-soft"><img src="assets/maya.jpg" alt="Maya Lindqvist packing an order in her skincare shop" width="316" height="426" loading="eager" decoding="async" /></div>
               <figcaption class="card__cap"><strong>Maya Lindqvist</strong><span>FOUNDER · FERNHILL SKINCARE</span></figcaption>
               <span class="card__tint" aria-hidden="true"></span>
             </figure>
-            <figure class="card" data-tilt="-4" data-upsell="Film preset pack added" data-upsell-meta="+$15 on order #3107">
+            <figure class="card" data-tilt="-4" data-upsell="Film preset pack added" data-upsell-img="assets/thumbs/film-presets.jpg" data-upsell-meta="+$15 on order #3107">
               <div class="card__photo grain-soft"><img src="assets/leo.jpg" alt="Leo Marsh smiling at his laptop on a garden terrace" width="316" height="426" loading="eager" decoding="async" /></div>
               <figcaption class="card__cap"><strong>Leo Marsh</strong><span>FOUNDER · GOLDEN HOUR PRESETS</span></figcaption>
               <span class="card__tint" aria-hidden="true"></span>
             </figure>
-            <figure class="card" data-tilt="2.5" data-upsell="Treat pouch added" data-upsell-meta="+$9 on order #0544">
+            <figure class="card" data-tilt="2.5" data-upsell="Treat pouch added" data-upsell-img="assets/thumbs/treat-pouch.jpg" data-upsell-meta="+$9 on order #0544">
               <div class="card__photo grain-soft"><img src="assets/amara.jpg" alt="Amara Okoye in a park with her Shiba Inu" width="316" height="426" loading="eager" decoding="async" /></div>
               <figcaption class="card__cap"><strong>Amara Okoye</strong><span>OWNER · GOOD BOY GOODS</span></figcaption>
               <span class="card__tint" aria-hidden="true"></span>
             </figure>
           </div>
           <div class="toast reveal reveal--pop" style="--d: 900ms" aria-live="off">
-            <span class="toast__icon"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3.5 9.5l3.5 3.5 7.5-8"/></svg></span>
+            <span class="toast__thumb"><img src="assets/thumbs/glow-serum.jpg" alt="" width="40" height="40" data-upsell-thumb /></span>
             <span class="toast__text"><strong data-upsell-title>Glow Serum added</strong><span data-upsell-meta>+$12 on order #1042</span></span>
           </div>
         </div>
@@ -128,6 +128,8 @@
 
     <!-- 01 · GAIN — one centred column: the sales scale, the gain, then the layers -->
     <section class="gain" id="gain" data-ground="light" data-chapter="gain" aria-labelledby="gain-title">
+      <!-- background: a soft green glow that rises from the bottom as the monthly sales grow (main.js sets --fill) -->
+      <div class="gain__glow" aria-hidden="true"></div>
       <div class="gain__head">
         <p class="label label--muted" id="sales-label">WITH YOUR MONTHLY SALES</p>
 
@@ -228,7 +230,7 @@
               </div>
               <div class="step__card">
                 <div class="step__copy">
-                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3.5a5.5 5.5 0 0 1-11 0V7.5ZM12 16.5v4"/></svg></span><h3 class="step__title">Connect your store</h3></div>
+                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M15.3334 6.38462V3M8.66663 6.38462V3"/><path class="ico__ink" pathLength="1" d="M12 13.1538V21M17 8.38452V11.1538C17 12.2583 16.1046 13.1538 15 13.1538H9C7.89543 13.1538 7 12.2583 7 11.1538V8.38452C7 7.27995 7.89543 6.38452 9 6.38452H15C16.1046 6.38452 17 7.27995 17 8.38452Z"/><path class="ico__ac" pathLength="1" d="M15.3334 6.38462V3M8.66663 6.38462V3"/></svg></span><h3 class="step__title">Connect your store</h3></div>
                   <p class="step__text">Paste one script. Products, cart and policies come from Shopify.</p>
                 </div>
                 <div class="demo demo--connect grain" aria-hidden="true">
@@ -254,7 +256,7 @@
               </div>
               <div class="step__card">
                 <div class="step__copy">
-                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.6-.9 1.3-1.8l-.4-1c-.4-1.1.4-2.2 1.5-2.2h2.2a3.9 3.9 0 0 0 3.9-3.9c0-4.6-3.8-8.1-8.5-8.1Z"/><circle class="fill" cx="7.8" cy="11.2" r="1.25"/><circle class="fill" cx="10.4" cy="7.4" r="1.25"/><circle class="fill" cx="14.8" cy="7.6" r="1.25"/></svg></span><h3 class="step__title">Brand your checkout</h3></div>
+                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M8 16.01L8.01 15.9989M6 12.01L6.01 11.9989M8 8.01L8.01 7.99889M12 6.01L12.01 5.99889M16 8.01L16.01 7.99889"/><path class="ico__ink" pathLength="1" d="M20.5096 9.54C20.4243 9.77932 20.2918 9.99909 20.12 10.1863C19.9483 10.3735 19.7407 10.5244 19.5096 10.63C18.2796 11.1806 17.2346 12.0745 16.5002 13.2045C15.7659 14.3345 15.3733 15.6524 15.3696 17C15.3711 17.4701 15.418 17.9389 15.5096 18.4C15.5707 18.6818 15.5747 18.973 15.5215 19.2564C15.4682 19.5397 15.3588 19.8096 15.1996 20.05C15.0649 20.2604 14.8877 20.4403 14.6793 20.5781C14.4709 20.7158 14.2359 20.8085 13.9896 20.85C13.4554 20.9504 12.9131 21.0006 12.3696 21C11.1638 21.0006 9.97011 20.7588 8.85952 20.2891C7.74893 19.8194 6.74405 19.1314 5.90455 18.2657C5.06506 17.4001 4.40807 16.3747 3.97261 15.2502C3.53714 14.1257 3.33208 12.9252 3.36959 11.72C3.4472 9.47279 4.3586 7.33495 5.92622 5.72296C7.49385 4.11097 9.60542 3.14028 11.8496 3H12.3596C14.0353 3.00042 15.6777 3.46869 17.1017 4.35207C18.5257 5.23544 19.6748 6.49885 20.4196 8C20.6488 8.47498 20.6812 9.02129 20.5096 9.52V9.54Z"/><path class="ico__ac" pathLength="1" d="M8 16.01L8.01 15.9989M6 12.01L6.01 11.9989M8 8.01L8.01 7.99889M12 6.01L12.01 5.99889M16 8.01L16.01 7.99889"/></svg></span><h3 class="step__title">Brand your checkout</h3></div>
                   <p class="step__text">Your logo and colors, pulled in. It looks like your store.</p>
                 </div>
                 <div class="demo demo--brand grain" aria-hidden="true">
@@ -305,7 +307,7 @@
               </div>
               <div class="step__card">
                 <div class="step__copy">
-                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.5 3 5.5 13.5h6L10.5 21l8-10.5h-6l1-7.5Z"/></svg></span><h3 class="step__title">Launch an upsell</h3></div>
+                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M10 20C10 22 12 23 12 23C12 23 14 22 14 20"/><path class="ico__ink" pathLength="1" d="M16.0614 10.4037L14 17L10 17L7.93865 10.4037C7.35085 8.52273 7.72417 6.47307 8.93738 4.92015L11.5272 1.6052C11.7674 1.29772 12.2326 1.29772 12.4728 1.6052L15.0626 4.92015C16.2758 6.47307 16.6491 8.52273 16.0614 10.4037ZM8.5 12.5C5 15 7 19 7 19L10 17M15.9312 12.5C19.4312 15 17.4312 19 17.4312 19L14.4312 17M12 11C10.8954 11 10 10.1046 10 9C10 7.89543 10.8954 7 12 7C13.1046 7 14 7.89543 14 9C14 10.1046 13.1046 11 12 11Z"/><path class="ico__ac" pathLength="1" d="M10 20C10 22 12 23 12 23C12 23 14 22 14 20"/></svg></span><h3 class="step__title">Launch an upsell</h3></div>
                   <p class="step__text">Pick a product and an offer. Shoppers add it right before they pay.</p>
                 </div>
                 <div class="demo demo--offer grain" aria-hidden="true">
@@ -373,7 +375,7 @@
               </div>
               <div class="step__card">
                 <div class="step__copy">
-                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4"/></svg></span><h3 class="step__title">Recover more carts</h3></div>
+                  <div class="step__head"><span class="step__icon" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M7 10.625H14.2C14.2 10.625 14.2 10.625 14.2 10.625C14.2 10.625 17 10.625 17 13.625C17 17 14.2 17 14.2 17H13.4M10.5 14L7 10.625L10.5 7"/><path class="ico__ink" pathLength="1" d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"/><path class="ico__ac" pathLength="1" d="M7 10.625H14.2C14.2 10.625 14.2 10.625 14.2 10.625C14.2 10.625 17 10.625 17 13.625C17 17 14.2 17 14.2 17H13.4M10.5 14L7 10.625L10.5 7"/></svg></span><h3 class="step__title">Recover more carts</h3></div>
                   <p class="step__text">Connect Klaviyo and IntentWave to win back shoppers who leave.</p>
                 </div>
                 <div class="demo demo--recover grain" aria-hidden="true">
@@ -440,9 +442,9 @@
           </a>
         </div>
         <ul class="reassure">
-          <li>KEEP SHOPIFY</li>
-          <li>NO MIGRATION</li>
-          <li>ORDERS SYNC TO SHOPIFY</li>
+          <li style="--n: 0"><span class="reassure__icon ico-dark" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M14.8333 21V15C14.8333 13.8954 13.9379 13 12.8333 13H10.8333C9.72874 13 8.83331 13.8954 8.83331 15V21"/><path class="ico__ink" pathLength="1" d="M3 10V19C3 20.1046 3.89543 21 5 21H19C20.1046 21 21 20.1046 21 19V10M21.8183 9.36418L20.1243 3.43517C20.0507 3.17759 19.8153 3 19.5474 3H15.5L15.9753 8.70377C15.9909 8.89043 16.0923 9.05904 16.2532 9.15495C16.6425 9.38698 17.4052 9.81699 18 10C19.0158 10.3125 20.5008 10.1998 21.3465 10.0958C21.6982 10.0526 21.9157 9.7049 21.8183 9.36418ZM14 10C14.5675 9.82538 15.2879 9.42589 15.6909 9.18807C15.8828 9.07486 15.9884 8.86103 15.9699 8.63904L15.5 3H8.5L8.03008 8.63904C8.01158 8.86103 8.11723 9.07486 8.30906 9.18807C8.71207 9.42589 9.4325 9.82538 10 10C11.493 10.4594 12.507 10.4594 14 10ZM3.87567 3.43517L2.18166 9.36418C2.08431 9.7049 2.3018 10.0526 2.6535 10.0958C3.49916 10.1998 4.98424 10.3125 6 10C6.59477 9.81699 7.35751 9.38698 7.74678 9.15495C7.90767 9.05904 8.00913 8.89043 8.02469 8.70377L8.5 3H4.45258C4.18469 3 3.94926 3.17759 3.87567 3.43517Z"/><path class="ico__ac" pathLength="1" d="M14.8333 21V15C14.8333 13.8954 13.9379 13 12.8333 13H10.8333C9.72874 13 8.83331 13.8954 8.83331 15V21"/></svg></span>KEEP SHOPIFY</li>
+          <li style="--n: 1"><span class="reassure__icon ico-dark" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M14 19L17 22L22 17"/><path class="ico__ink" pathLength="1" d="M4 6V12C4 12 4 15 11 15C18 15 18 12 18 12V6M11 3C18 3 18 6 18 6C18 6 18 9 11 9C4 9 4 6 4 6C4 6 4 3 11 3ZM11 21C4 21 4 18 4 18V12"/><path class="ico__ac" pathLength="1" d="M14 19L17 22L22 17"/></svg></span>NO MIGRATION</li>
+          <li style="--n: 2"><span class="reassure__icon ico-dark" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path class="ico__hl" pathLength="1" d="M17 8H21.4C21.7314 8 22 7.73137 22 7.4V3M7.04932 16H2.64932C2.31795 16 2.04932 16.2686 2.04932 16.6V21"/><path class="ico__ink" pathLength="1" d="M21.1679 8C19.6247 4.46819 16.1006 2 11.9999 2C6.81459 2 2.55104 5.94668 2.04932 11M2.88146 16C4.42458 19.5318 7.94874 22 12.0494 22C17.2347 22 21.4983 18.0533 22 13"/><path class="ico__ac" pathLength="1" d="M17 8H21.4C21.7314 8 22 7.73137 22 7.4V3M7.04932 16H2.64932C2.31795 16 2.04932 16.2686 2.04932 16.6V21"/></svg></span>ORDERS SYNC TO SHOPIFY</li>
         </ul>
       </div>
 
